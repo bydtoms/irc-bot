@@ -1,1 +1,19 @@
+const autojoinChannels = ["#anstee"];
+
 const irc = require("irc-framework");
+
+const bot = new irc.Client({
+  host: "irc.libera.chat",
+  port: 6697,
+  ssl: true,
+  nick: "ansteeb",
+});
+
+bot.on("registered", () => {
+  console.log("Connected successfully!");
+  autojoinChannels.forEach((chan) => bot.join(chan));
+});
+
+
+
+bot.connect();
