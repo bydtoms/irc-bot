@@ -1,6 +1,9 @@
 const irc = require("irc-framework");
 
 const prefix = "+";
+const cooldownTime = 10000;
+
+const userCooldowns = new Map();
 
 const authorisedUsers = ["anstee"];
 
@@ -44,10 +47,27 @@ bot.on("message", (event) => {
 
   if (!event.message.startsWith(prefix)) return;
 
-  const command = event.message.slice(1).trim().toLowerCase();
+  const messageAsAString = event.message.split(" ");
+  console.log(messageAsAString);
+  console.log(messageAsAString.length);
+  const command = messageAsAString[0].slice(1).trim().toLowerCase();
 
   const cmd = commands[command];
   if (cmd) {
+    const now = Date.now();
+    const userLastUsed = userCooldowns.get(event.nick) || 0;
+
+    if (now - userLastUsed < cooldownTime) {
+      const timeLeft = ((cooldownTime - (now - userLastUsed)) / 1000).toFixed(
+        1,
+      );
+      bot.notice(
+        event.nick,
+        `Please wait ${timeLeft}s before using another command.`,
+      );
+      return;
+    }
+
     if (cmd.isRestricted && !authorisedUsers.includes(event.nick)) {
       bot.say(
         event.target,
