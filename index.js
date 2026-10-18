@@ -16,6 +16,10 @@ bot.on("registered", () => {
 
 bot.on("message", (event) => {
   console.log(`<${event.nick}> ${event.message}`);
+
+  if (event.message === "!ping") {
+    bot.say(event.target, `Pong, ${event.nick}!`);
+  }
 });
 
 bot.connect();
