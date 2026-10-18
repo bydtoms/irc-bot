@@ -38,7 +38,8 @@ bot.on("registered", () => {
 });
 
 bot.on("message", (event) => {
-  console.log(`<${event.nick}> ${event.message}`);
+  console.log(`${event.target}|<${event.nick}> ${event.message}`);
+
   if (!event.message.startsWith("+")) return;
 
   const command = event.message.slice(1).trim().toLowerCase();
