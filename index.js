@@ -31,6 +31,16 @@ const commands = {
     numOfParams: 0,
     isRestricted: true,
   },
+  give: {
+    response: (bot, event, args) => {
+      bot.say(
+        event.target,
+        `${event.nick} gave ${args[2] || "everyone"} a ${args[1]}`,
+      );
+    },
+    numOfParams: 1,
+    isRestricted: false,
+  },
 };
 
 const bot = new irc.Client({
