@@ -1,5 +1,7 @@
 const irc = require("irc-framework");
 
+const prefix = "+";
+
 const authorisedUsers = ["anstee"];
 
 const autojoinChannels = ["#buddy"];
@@ -40,7 +42,7 @@ bot.on("registered", () => {
 bot.on("message", (event) => {
   console.log(`${event.target}|<${event.nick}> ${event.message}`);
 
-  if (!event.message.startsWith("+")) return;
+  if (!event.message.startsWith(prefix)) return;
 
   const command = event.message.slice(1).trim().toLowerCase();
 
@@ -49,14 +51,14 @@ bot.on("message", (event) => {
     if (cmd.isRestricted && !authorisedUsers.includes(event.nick)) {
       bot.say(
         event.target,
-        `Sorry ${event.nick}, you don't have permission to use +${command}.`,
+        `Sorry ${event.nick}, you don't have permission to use ${prefix}${command}.`,
       );
       return;
     }
 
     cmd.response(bot, event);
   } else {
-    bot.say(event.target, `Unknown command: +${command}`);
+    bot.say(event.target, `Unknown command: ${prefix}${command}`);
   }
 });
 
