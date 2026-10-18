@@ -14,18 +14,21 @@ const commands = {
     response: (bot, event) => {
       bot.say(event.target, `Pong, ${event.nick}!`);
     },
+    numOfParams: 0,
     isRestricted: false,
   },
   pong: {
     response: (bot, event) => {
       bot.say(event.target, `Ping, ${event.nick}!`);
     },
+    numOfParams: 0,
     isRestricted: false,
   },
   pang: {
     response: (bot, event) => {
       bot.say(event.target, `${event.nick}, how dare you!`);
     },
+    numOfParams: 0,
     isRestricted: true,
   },
 };
@@ -76,7 +79,15 @@ bot.on("message", (event) => {
       return;
     }
 
-    cmd.response(bot, event);
+    if (messageAsAString.length < cmd.numOfParams + 1) {
+      bot.notice(
+        event.target,
+        `${event.nick}, you did not provide enough aruments for this command. The ${prefix}${command} requires at least ${cmd.numOfParams} arguments`,
+      );
+      return;
+    }
+    userCooldowns.set(event.nick, now);
+    cmd.response(bot, event, messageAsAString);
   } else {
     bot.say(event.target, `Unknown command: ${prefix}${command}`);
   }
