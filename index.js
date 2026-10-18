@@ -14,6 +14,8 @@ bot.on("registered", () => {
   autojoinChannels.forEach((chan) => bot.join(chan));
 });
 
-
+bot.on("message", (event) => {
+  console.log(`<${event.nick}> ${event.message}`);
+});
 
 bot.connect();
