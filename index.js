@@ -1,6 +1,6 @@
-const autojoinChannels = ["#anstee"];
-
 const irc = require("irc-framework");
+
+const autojoinChannels = ["#anstee"];
 
 const bot = new irc.Client({
   host: "irc.libera.chat",
