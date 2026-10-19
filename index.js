@@ -16,6 +16,24 @@ const userCooldowns = new Map();
 const authorisedUsers = ["anstee"];
 
 const commands = {
+  help: {
+    description: "This help command",
+    usage: ["Syntax: +help <command>", "Example: +help ping"],
+    response: (bot, event, args) => {
+      const cmd = commands[args[1]];
+      if (cmd) {
+        bot.notice(
+          event.nick,
+          `Description: ${prefix}${args[1]} ${cmd.description}`,
+        );
+        cmd.usage.forEach((item) => {
+          bot.notice(event.nick, item);
+        });
+      } else {
+        bot.notice(event.nick, `Unrecognised command: ${args[1]}`);
+      }
+    },
+  },
   ping: {
     description: 'Responds with "Pong" to check if the bot is responsive',
     usage: ["+ping", "Example: +ping"],
