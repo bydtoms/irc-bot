@@ -124,6 +124,78 @@ const commands = {
     numOfParams: 0,
     isRestricted: true,
   },
+  voice: {
+    description: "Give a user voice",
+    usage: ["+voice <user>", "Example: +voice bob"],
+    response: (bot, event, args) => {
+      console.log(
+        `Giving voice to ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
+      );
+      bot.mode(event.target, "+v", args[1]);
+    },
+    numOfParams: 0,
+    isRestricted: true,
+  },
+  devoice: {
+    description: "Remove voice from a user",
+    usage: ["+devoice <user>", "Example: +devoice bob"],
+    response: (bot, event, args) => {
+      console.log(
+        `Removing voice from ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
+      );
+      bot.mode(event.target, "-v", args[1]);
+    },
+    numOfParams: 0,
+    isRestricted: true,
+  },
+  op: {
+    description: "Give a user operator priviledges",
+    usage: ["+op <user>", "Example: +op bob"],
+    response: (bot, event, args) => {
+      console.log(
+        `Giving ops to ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
+      );
+      bot.mode(event.target, "+o", args[1]);
+    },
+    numOfParams: 0,
+    isRestricted: true,
+  },
+  deop: {
+    description: "Remove operator priviledges from a user",
+    usage: ["+deop <user>", "Example: +deop bob"],
+    response: (bot, event, args) => {
+      console.log(
+        `Removing ops from ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
+      );
+      bot.mode(event.target, "-o", args[1]);
+    },
+    numOfParams: 0,
+    isRestricted: true,
+  },
+  hop: {
+    description: "Give a user half-operator priviledges",
+    usage: ["+hop <user>", "Example: +hop bob"],
+    response: (bot, event, args) => {
+      console.log(
+        `Giving hops to ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
+      );
+      bot.mode(event.target, "+h", args[1]);
+    },
+    numOfParams: 0,
+    isRestricted: true,
+  },
+  dehop: {
+    description: "Remove half-operator priviledges from a user",
+    usage: ["+dehop <user>", "Example: +dehop bob"],
+    response: (bot, event, args) => {
+      console.log(
+        `Removing hops from ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
+      );
+      bot.mode(event.target, "-h", args[1]);
+    },
+    numOfParams: 0,
+    isRestricted: true,
+  },
 };
 
 const bot = new irc.Client({
