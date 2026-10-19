@@ -13,7 +13,7 @@ const cooldownTime = 10000;
 
 const userCooldowns = new Map();
 
-const authorisedUsers = ["anstee"];
+const authorisedUsers = ["anstee", "BuddyTheBud"];
 
 const relays = [
   "relay_buddy",
