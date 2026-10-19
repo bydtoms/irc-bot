@@ -15,7 +15,12 @@ const userCooldowns = new Map();
 
 const authorisedUsers = ["anstee"];
 
-const relays = ["relay_buddy"];
+const relays = [
+  "relay_buddy",
+  "relay_shadow",
+  "relay_blocky",
+  "relay_buddybot",
+];
 
 const commands = {
   help: {
