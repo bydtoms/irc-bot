@@ -41,6 +41,31 @@ const commands = {
     numOfParams: 1,
     isRestricted: false,
   },
+  slap: {
+    response: (bot, event, args) => {
+      const items = [
+        "wet fish",
+        "large wrap",
+        "stinky sock",
+        "a life sized cut-out of Danny DeVito",
+      ];
+
+      if (args.length > 3) {
+        let itemArg = "";
+        for (let i = 3; i < args.length; i++) {
+          itemArg += ` ${args[i]}`;
+        }
+        args[2] = itemArg;
+      }
+
+      bot.say(
+        event.target,
+        `${event.nick} slapped ${args[1] || "everyone"} with a ${args[2] || items[Math.floor(Math.random() * items.length)]}`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
 };
 
 const bot = new irc.Client({
