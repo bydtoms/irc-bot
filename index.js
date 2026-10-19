@@ -86,8 +86,6 @@ bot.on("message", (event) => {
   if (!event.message.startsWith(prefix)) return;
 
   const messageAsAString = event.message.split(" ");
-  console.log(messageAsAString);
-  console.log(messageAsAString.length);
   const command = messageAsAString[0].slice(1).trim().toLowerCase();
 
   const cmd = commands[command];
