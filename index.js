@@ -103,6 +103,17 @@ const commands = {
     numOfParams: 0,
     isRestricted: false,
   },
+
+  // The commands below should be restricted
+  join: {
+    description: "Tell the bot to join a channel",
+    usage: ["+join", "Example: +join #general"],
+    response: (bot, event, args) => {
+      bot.join(args[1]);
+    },
+    numOfParams: 1,
+    isRestricted: true,
+  },
 };
 
 const bot = new irc.Client({
