@@ -12,14 +12,14 @@ const autojoinChannels = ["#buddy"];
 const commands = {
   ping: {
     response: (bot, event) => {
-      bot.say(event.target, `Pong, ${event.nick}!`);
+      bot.say(event.target, `Pong`);
     },
     numOfParams: 0,
     isRestricted: false,
   },
   pong: {
     response: (bot, event) => {
-      bot.say(event.target, `Ping, ${event.nick}!`);
+      bot.say(event.target, `Ping`);
     },
     numOfParams: 0,
     isRestricted: false,
