@@ -114,6 +114,16 @@ const commands = {
     numOfParams: 1,
     isRestricted: true,
   },
+  part: {
+    description:
+      "Tell the bot to leave a channel with an optional leaving message",
+    usage: ["+part [channel] [message]", "Example: +part #general"],
+    response: (bot, event, args) => {
+      bot.part(`${args[1] || event.target}, ${args[2] || "beep boop byebye"}`);
+    },
+    numOfParams: 0,
+    isRestricted: true,
+  },
 };
 
 const bot = new irc.Client({
