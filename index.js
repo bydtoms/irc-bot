@@ -15,6 +15,8 @@ const userCooldowns = new Map();
 
 const authorisedUsers = ["anstee"];
 
+const relays = ["relay_buddy"];
+
 const commands = {
   help: {
     description: "This help command",
@@ -117,6 +119,12 @@ bot.on("registered", () => {
 
 bot.on("message", (event) => {
   console.log(`${event.target}|<${event.nick}> ${event.message}`);
+
+  if (relays.includes(event.nick)) {
+    const msgSplit = event.message.split(" ");
+    event.nick = msgSplit[0].slice(1, msgSplit[0].length - 1);
+    event.message = msgSplit[1];
+  }
 
   if (!event.message.startsWith(prefix)) return;
 
