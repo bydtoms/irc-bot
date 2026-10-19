@@ -1,5 +1,13 @@
 const irc = require("irc-framework");
 
+const isTesting = true;
+let autojoinChannels;
+if (isTesting) {
+  autojoinChannels = ["#anstee"];
+} else {
+  autojoinChannels = ["#buddy"];
+}
+
 const prefix = "+";
 const cooldownTime = 10000;
 
@@ -7,10 +15,10 @@ const userCooldowns = new Map();
 
 const authorisedUsers = ["anstee"];
 
-const autojoinChannels = ["#buddy"];
-
 const commands = {
   ping: {
+    description: 'Responds with "Pong" to check if the bot is responsive',
+    usage: ["+ping", "Example: +ping"],
     response: (bot, event) => {
       bot.say(event.target, `Pong`);
     },
@@ -18,20 +26,22 @@ const commands = {
     isRestricted: false,
   },
   pong: {
+    description: 'Responds with "Ping" to check if the bot is responsive',
+    usage: ["+pong", "Example: +pong"],
     response: (bot, event) => {
       bot.say(event.target, `Ping`);
     },
     numOfParams: 0,
     isRestricted: false,
   },
-  pang: {
-    response: (bot, event) => {
-      bot.say(event.target, `${event.nick}, how dare you!`);
-    },
-    numOfParams: 0,
-    isRestricted: true,
-  },
   give: {
+    description:
+      'Give something to another user. If no user is provided, "everyone" will be used',
+    usage: [
+      "+give <item> [user]",
+      "Example 1: +give cookie",
+      "Example 2: +give cookie bob",
+    ],
     response: (bot, event, args) => {
       bot.say(
         event.target,
@@ -43,6 +53,13 @@ const commands = {
   },
   slap: {
     response: (bot, event, args) => {
+      description: "Slap another user, or everone, with something";
+      usage: [
+        "+slap [user] [item]",
+        "Example 1: +slap",
+        "Example 2: +slap bob",
+        "Example 3: +slap bob closed palm",
+      ];
       const items = [
         "wet fish",
         "large wrap",
