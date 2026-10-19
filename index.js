@@ -59,6 +59,15 @@ const commands = {
     numOfParams: 0,
     isRestricted: false,
   },
+  greet: {
+    description: "Greets the user",
+    usage: ["+greet", "Example: +greet"],
+    response: (bot, event) => {
+      bot.say(event.target, `Hi ${event.nick}!`);
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   give: {
     description:
       'Give something to another user. If no user is provided, "everyone" will be used',
