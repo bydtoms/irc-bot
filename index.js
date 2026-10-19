@@ -52,14 +52,14 @@ const commands = {
     isRestricted: false,
   },
   slap: {
+    description: "Slap another user, or everone, with something",
+    usage: [
+      "+slap [user] [item]",
+      "Example 1: +slap",
+      "Example 2: +slap bob",
+      "Example 3: +slap bob closed palm",
+    ],
     response: (bot, event, args) => {
-      description: "Slap another user, or everone, with something";
-      usage: [
-        "+slap [user] [item]",
-        "Example 1: +slap",
-        "Example 2: +slap bob",
-        "Example 3: +slap bob closed palm",
-      ];
       const items = [
         "wet fish",
         "large wrap",
