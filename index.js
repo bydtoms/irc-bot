@@ -1,19 +1,13 @@
 const irc = require("irc-framework");
 
-const isTesting = true;
-let autojoinChannels;
-if (isTesting) {
-  autojoinChannels = ["#anstee"];
-} else {
-  autojoinChannels = ["#buddy"];
-}
-
 const prefix = "+";
 const cooldownTime = 5000;
 
 const userCooldowns = new Map();
 
 const authorisedUsers = ["anstee", "anstee", "BuddyTheBud"];
+
+const autojoinChannels = ["#buddy"];
 
 const relays = [
   "relay_buddy",
