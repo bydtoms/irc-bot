@@ -221,7 +221,12 @@ const bot = new irc.Client({
 
 bot.on("registered", () => {
   console.log("Connected successfully!");
-  autojoinChannels.forEach((chan) => bot.join(chan));
+
+  console.log("Waiting to join channels");
+  setTimeout(() => {
+    console.log("Joining channels");
+    autojoinChannels.forEach((chan) => bot.join(chan));
+  }, 1000);
 });
 
 bot.on("message", (event) => {
