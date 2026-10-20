@@ -9,7 +9,7 @@ if (isTesting) {
 }
 
 const prefix = "+";
-const cooldownTime = 10000;
+const cooldownTime = 5000;
 
 const userCooldowns = new Map();
 
