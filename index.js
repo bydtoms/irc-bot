@@ -7,16 +7,10 @@ const cooldownTime = 5000;
 
 const userCooldowns = new Map();
 
-const authorisedUsers = ["anstee", "anstee", "BuddyTheBud"];
-
-const autojoinChannels = ["#buddy"];
-
-const relays = [
-  "relay_buddy",
-  "relay_shadow",
-  "relay_blocky",
-  "relay_buddybot",
-];
+// The three variables below should hold an array, empty or otherwise
+const authorisedUsers = process.env.AUTHORISED_USERS;
+const autojoinChannels = process.env.AUTOJOIN_CHANNELS;
+const relays = process.env.RELAYS;
 
 const commands = {
   help: {
