@@ -1,4 +1,5 @@
-require("dotenv").config()
+require("dotenv").config();
+
 const irc = require("irc-framework");
 
 const prefix = "+";
@@ -211,11 +212,11 @@ const bot = new irc.Client({
   host: "irc.edgy1.net",
   port: 6697,
   ssl: true,
-  nick: "ansteeBot",
-  username: "ansteeBot",
-  gecos: "Bot by anstee",
+  nick: process.env.BOT_NICK,
+  username: process.env.BOT_USERNAME,
+  gecos: process.env.BOT_GECOS,
   account: {
-    account: "ansteeBot",
+    account: process.env.BOT_ACCOUNT,
     password: process.env.BOT_PASSWORD,
   },
 });
