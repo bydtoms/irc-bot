@@ -224,6 +224,81 @@ const commands = {
     numOfParams: 0,
     isRestricted: true,
   },
+  kick: {
+    description: "Kick a user from the channel",
+    usage: ["+kick <user> [reason]", "Example: +kick bob Spamming"],
+    response: (bot, event, args) => {
+      const targetUser = args[1];
+      let reason = "";
+      if (args.length > 2) {
+        for (let i = 2; i < args.length; i++) {
+          reason += `${args[i]} `;
+        }
+      }
+      console.log(
+        `Kicking ${targetUser} from ${event.target}. Reason: ${reason || "None"}. Initiator: ${event.nick}`,
+      );
+      bot.raw(`KICK ${event.target} ${targetUser} :${reason.trim()}`);
+    },
+    numOfParams: 1,
+    isRestricted: true,
+  },
+  ban: {
+    description: "Ban a user from the channel",
+    usage: ["+ban <user>", "Example: +ban bob"],
+    response: (bot, event, args) => {
+      const mask = "!*@*";
+      args[1] += mask;
+      console.log(
+        `Banning ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
+      );
+      bot.mode(event.target, "+b", args[1]);
+    },
+    numOfParams: 1,
+    isRestricted: true,
+  },
+  unban: {
+    description: "Unban a user from the channel",
+    usage: ["+unban <user>", "Example: +unban bob"],
+    response: (bot, event, args) => {
+      const mask = "!*@*";
+      args[1] += mask;
+      console.log(
+        `Unbanning ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
+      );
+      bot.mode(event.target, "-b", args[1]);
+    },
+    numOfParams: 1,
+    isRestricted: true,
+  },
+  kickban: {
+    description: "Ban and kick a user from the channel",
+    usage: ["+kickban <user> [reason]", "Example: +kickban bob Spamming"],
+    response: (bot, event, args) => {
+      const nickToTarget = args[1];
+      const mask = `${nickToTarget}!*@*`;
+
+      let reason = "";
+      if (args.length > 2) {
+        for (let i = 2; i < args.length; i++) {
+          reason += `${args[i]} `;
+        }
+        reason = reason.trim();
+      }
+
+      console.log(
+        `Kickbanning ${nickToTarget} (${mask}) in ${event.target}. Reason: ${reason || "None"}. Initiator: ${event.nick}`,
+      );
+
+      bot.mode(event.target, "+b", mask);
+
+      bot.raw(
+        `KICK ${event.target} ${nickToTarget} :${reason || "Kicked by staff"}`,
+      );
+    },
+    numOfParams: 1,
+    isRestricted: true,
+  },
 };
 
 const serverConfigs = [
