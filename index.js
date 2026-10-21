@@ -364,7 +364,65 @@ if (process.env.BUDDY_SERVER_TOKEN) {
       message: message.content,
     };
 
-    
+    // remap commands that don't work with discord
+    const adapter = {
+      say: (target, msg) => message.channel.send(msg),
+      notice: (target, msg) => {
+        // Send DM as notice doesn't exist in discord
+        message.author.send(`[Notice]: ${msg}`);
+      },
+
+      join: (channelId) => {
+        message.channel.send("Feature not available in discord.");
+      },
+      part: (channelId, msg) => {
+        message.channel.send("Feature not available in discord.");
+      },
+      mode: (target, mode, user) => {
+        message.channel.send("Channel modes cannot be changed on Discord.");
+      },
+    };
+    if (!normalisedEvent.message.startsWith(prefix)) return;
+
+    const messageAsAString = normalisedEvent.message.split(" ");
+    const command = messageAsAString[0].slice(1).trim().toLowerCase();
+    const cmd = commands[command];
+
+    if (cmd) {
+      const now = Date.now();
+      const userLastUsed = userCooldowns.get(normalisedEvent.nick) || 0;
+      if (now - userLastUsed < cooldownTime) {
+        const timeLeft = ((cooldownTime - (now - userLastUsed)) / 1000).toFixed(
+          1,
+        );
+        adapter.notice(
+          normalisedEvent.nick,
+          `Please wait ${timeLeft}s before using another command.`,
+        );
+        return;
+      }
+      if (cmd.isRestricted && !authorisedUsers.includes(normalisedEvent.nick)) {
+        adapter.say(
+          normalisedEvent.target,
+          `Sorry ${normalisedEvent.nick}, you don't have permission to use ${prefix}${command}.`,
+        );
+        return;
+      }
+      if (messageAsAString.length < cmd.numOfParams + 1) {
+        adapter.notice(
+          normalisedEvent.target,
+          `${normalisedEvent.nick}, you did not provide enough arguments.`,
+        );
+        return;
+      }
+      userCooldowns.set(normalisedEvent.nick, now);
+      cmd.response(adapter, normalisedEvent, messageAsAString);
+    } else {
+      adapter.say(
+        normalisedEvent.target,
+        `Unknown command: ${prefix}${command}`,
+      );
+    }
   });
 
   discordClient.login(process.env.BUDDY_SERVER_TOKEN);
