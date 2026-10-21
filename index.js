@@ -331,7 +331,7 @@ function setupBotClient(config) {
     }
   });
 
-  // bot.connect();
+  bot.connect();
 }
 
 serverConfigs.forEach((config) => {
