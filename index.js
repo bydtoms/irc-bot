@@ -9,9 +9,7 @@ const userCooldowns = new Map();
 
 // The three variables below should hold an array, empty or otherwise
 const authorisedUsers = process.env.AUTHORISED_USERS.split(", ");
-const autojoinChannels = process.env.AUTOJOIN_CHANNELS.split(", ");
 const relays = process.env.RELAYS.split(", ");
-console.log(`${authorisedUsers} | ${autojoinChannels} | ${relays}`);
 
 const commands = {
   help: {
@@ -203,85 +201,114 @@ const commands = {
   },
 };
 
-const bot = new irc.Client({
-  host: "irc.edgy1.net",
-  port: 6697,
-  ssl: true,
-  nick: process.env.BOT_NICK,
-  username: process.env.BOT_USERNAME,
-  gecos: process.env.BOT_GECOS,
-  account: {
-    account: process.env.BOT_ACCOUNT,
-    password: process.env.BOT_PASSWORD,
+const serverConfigs = [
+  {
+    name: "Edgy",
+    host: "irc.edgy1.net",
+    port: 6697,
+    ssl: true,
+    nick: process.env.EDGY_NICK,
+    username: process.env.EDGY_USERNAME,
+    gecos: process.env.EDGY_GECOS,
+    account: {
+      account: process.env.EDGY_ACCOUNT,
+      password: process.env.EDGY_PASSWORD,
+    },
+    autojoinChannels: process.env.EDGY_AUTOJOIN_CHANNELS.split(", "),
   },
-});
+  {
+    name: "Libera",
+    host: "irc.libera.chat",
+    port: 6697,
+    ssl: true,
+    nick: process.env.LIBERA_NICK,
+    username: process.env.LIBERA_USERNAME,
+    // gecos: process.env.LIBERA_GECOS,
+    // account: {
+    //   account: process.env.LIBERA_ACCOUNT,
+    //   password: process.env.LIBERA_PASSWORD,
+    // },
+    autojoinChannels: process.env.LIBERA_AUTOJOIN_CHANNELS.split(", "),
+  },
+];
 
-bot.on("registered", () => {
-  console.log("Connected successfully!");
+function setupBotClient(config) {
+  const bot = new irc.Client(config);
 
-  console.log("Waiting...");
-  setTimeout(() => {
-    if (autojoinChannels.length > 0) {
-      console.log("Beginning autojoin:");
-      autojoinChannels.forEach((chan) => {
-        console.log(`Joining ${chan}`);
-        bot.join(chan);
-      });
-    }
-    console.log("Ready");
-  }, 1000);
-});
+  bot.on("registered", () => {
+    console.log("Connected successfully!");
 
-bot.on("message", (event) => {
-  console.log(`${event.target}|<${event.nick}> ${event.message}`);
+    console.log("Waiting...");
+    setTimeout(() => {
+      if (config.autojoinChannels.length > 0) {
+        console.log("Beginning autojoin:");
+        config.autojoinChannels.forEach((chan) => {
+          console.log(`Joining ${chan}`);
+          bot.join(chan);
+        });
+      }
+      console.log("Ready");
+    }, 1000);
+  });
 
-  if (relays.includes(event.nick)) {
-    const msgSplit = event.message.split(" ");
-    event.nick = msgSplit[0].slice(1, msgSplit[0].length - 1);
-    event.message = msgSplit[1];
-  }
-
-  if (!event.message.startsWith(prefix)) return;
-
-  const messageAsAString = event.message.split(" ");
-  const command = messageAsAString[0].slice(1).trim().toLowerCase();
-
-  const cmd = commands[command];
-  if (cmd) {
-    const now = Date.now();
-    const userLastUsed = userCooldowns.get(event.nick) || 0;
-
-    if (now - userLastUsed < cooldownTime) {
-      const timeLeft = ((cooldownTime - (now - userLastUsed)) / 1000).toFixed(
-        1,
-      );
-      bot.notice(
-        event.nick,
-        `Please wait ${timeLeft}s before using another command.`,
-      );
+  bot.on("message", (event) => {
+    if (relays.includes(event.nick)) {
       return;
+      // const msgSplit = event.message.split(" ");
+      // event.nick = msgSplit[0].slice(1, msgSplit[0].length - 1);
+      // event.message = msgSplit[1];
     }
 
-    if (cmd.isRestricted && !authorisedUsers.includes(event.nick)) {
-      bot.say(
-        event.target,
-        `Sorry ${event.nick}, you don't have permission to use ${prefix}${command}.`,
-      );
-      return;
-    }
+    console.log(
+      `<${config.name}> ${event.target}|<${event.nick}> ${event.message}`,
+    );
 
-    if (messageAsAString.length < cmd.numOfParams + 1) {
-      bot.notice(
-        event.target,
-        `${event.nick}, you did not provide enough aruments for this command. The ${prefix}${command} requires at least ${cmd.numOfParams} arguments`,
-      );
-      return;
+    if (!event.message.startsWith(prefix)) return;
+
+    const messageAsAString = event.message.split(" ");
+    const command = messageAsAString[0].slice(1).trim().toLowerCase();
+
+    const cmd = commands[command];
+    if (cmd) {
+      const now = Date.now();
+      const userLastUsed = userCooldowns.get(event.nick) || 0;
+
+      if (now - userLastUsed < cooldownTime) {
+        const timeLeft = ((cooldownTime - (now - userLastUsed)) / 1000).toFixed(
+          1,
+        );
+        bot.notice(
+          event.nick,
+          `Please wait ${timeLeft}s before using another command.`,
+        );
+        return;
+      }
+
+      if (cmd.isRestricted && !authorisedUsers.includes(event.nick)) {
+        bot.say(
+          event.target,
+          `Sorry ${event.nick}, you don't have permission to use ${prefix}${command}.`,
+        );
+        return;
+      }
+
+      if (messageAsAString.length < cmd.numOfParams + 1) {
+        bot.notice(
+          event.target,
+          `${event.nick}, you did not provide enough aruments for this command. The ${prefix}${command} requires at least ${cmd.numOfParams} arguments`,
+        );
+        return;
+      }
+      userCooldowns.set(event.nick, now);
+      cmd.response(bot, event, messageAsAString);
+    } else {
+      bot.say(event.target, `Unknown command: ${prefix}${command}`);
     }
-    userCooldowns.set(event.nick, now);
-    cmd.response(bot, event, messageAsAString);
-  } else {
-    bot.say(event.target, `Unknown command: ${prefix}${command}`);
-  }
+  });
+
+  bot.connect();
+}
+
+serverConfigs.forEach((config) => {
+  setupBotClient(config);
 });
-
-bot.connect();
