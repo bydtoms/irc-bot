@@ -352,5 +352,20 @@ if (process.env.BUDDY_SERVER_TOKEN) {
     console.log(`Ready! Logged in as ${readyClient.user.tag}`);
   });
 
+  discordClient.on("messageCreate", (message) => {
+    // Stopps the bot triggering itself
+    if (message.author.bot) return;
+
+    // Ensure message structure is the same as IRC
+    const normalisedEvent = {
+      networkName: "Discord",
+      nick: message.author.username,
+      target: message.channel.id,
+      message: message.content,
+    };
+
+    
+  });
+
   discordClient.login(process.env.BUDDY_SERVER_TOKEN);
 }
