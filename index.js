@@ -8,7 +8,7 @@ const cooldownTime = 5000;
 
 const userCooldowns = new Map();
 
-// The three variables below should hold an array, empty or otherwise
+// The variables below should hold an array, empty or otherwise
 const authorisedUsers = process.env.AUTHORISED_USERS.split(", ");
 const relays = process.env.RELAYS.split(", ");
 
