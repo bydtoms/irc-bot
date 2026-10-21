@@ -30,6 +30,30 @@ const commands = {
       }
     },
   },
+  rules: {
+    description: "Delivers the rules to a user",
+    usage: ["+rules <user>", "Example: +rules bob"],
+    response: (bot, event, args) => {
+      bot.say(
+        event.target,
+        `${args[1]}, please read the rules here: https://anotepad.com/note/read/dptbj2xf`,
+      );
+    },
+    numOfParams: 1,
+    isRestricted: false,
+  },
+  staff: {
+    description: "Shows the staff list",
+    usage: ["+staff", "Example: +staff"],
+    response: (bot, event) => {
+      bot.say(
+        event.target,
+        `Here's the staff list: https://anotepad.com/note/read/3n23wqgn`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   ping: {
     description: 'Responds with "Pong" to check if the bot is responsive',
     usage: ["+ping", "Example: +ping"],
