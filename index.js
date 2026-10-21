@@ -1,6 +1,7 @@
 require("dotenv").config();
 
 const irc = require("irc-framework");
+const { Client, Events, GatewayIntentBits } = require("discord.js");
 
 const prefix = "+";
 const cooldownTime = 5000;
@@ -330,9 +331,26 @@ function setupBotClient(config) {
     }
   });
 
-  bot.connect();
+  // bot.connect();
 }
 
 serverConfigs.forEach((config) => {
   setupBotClient(config);
 });
+
+// Discord
+if (process.env.BUDDY_SERVER_TOKEN) {
+  const discordClient = new Client({
+    intents: [
+      GatewayIntentBits.Guilds,
+      GatewayIntentBits.GuildMessages,
+      GatewayIntentBits.MessageContent,
+    ],
+  });
+
+  discordClient.once(Events.ClientReady, (readyClient) => {
+    console.log(`Ready! Logged in as ${readyClient.user.tag}`);
+  });
+
+  discordClient.login(process.env.BUDDY_SERVER_TOKEN);
+}
