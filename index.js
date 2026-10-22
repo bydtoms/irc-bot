@@ -13,6 +13,35 @@ const authorisedUsers = process.env.AUTHORISED_USERS.split(", ");
 const relays = process.env.RELAYS.split(", ");
 
 const commands = {
+  cmds: {
+    description: "Shows a list of all available commands",
+    usage: [`Syntax: ${prefix}commands`, "Example: +commands"],
+    response: (bot, event, args) => {
+      const isStaff = authorisedUsers.includes(event.nick);
+
+      // Filter commands based on whether they are restricted and user permissions
+      const availableCmds = Object.keys(commands).filter((cmdName) => {
+        const cmd = commands[cmdName];
+        if (cmd.isRestricted && !isStaff) {
+          return false; // Hide restricted commands from normal users
+        }
+        return true;
+      });
+
+      // Format them into a comma-separated list with the prefix
+      const commandList = availableCmds
+        .map((cmd) => `${prefix}${cmd}`)
+        .join(", ");
+
+      bot.notice(event.nick, `Available commands: ${commandList}`);
+      bot.notice(
+        event.nick,
+        `Type ${prefix}help <command> for more info on a specific command.`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   help: {
     description: "This help command",
     usage: [`Syntax: ${prefix}help <command>`, `Example: +help ping`],
