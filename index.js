@@ -42,6 +42,34 @@ const commands = {
     numOfParams: 0,
     isRestricted: false,
   },
+  uptime: {
+    description: "Shows how long the bot has been online",
+    usage: [`Syntax: ${prefix}uptime`, "Example: +uptime"],
+    response: (bot, event, args) => {
+      // Get total seconds from Node.js process
+      const uptimeSeconds = process.uptime();
+
+      // Convert seconds into days, hours, minutes, seconds
+      const days = Math.floor(uptimeSeconds / (3600 * 24));
+      const hours = Math.floor((uptimeSeconds % (3600 * 24)) / 3600);
+      const minutes = Math.floor((uptimeSeconds % 3600) / 60);
+      const seconds = Math.floor(uptimeSeconds % 60);
+
+      // Build a readable string dynamically
+      let uptimeString = "";
+      if (days > 0) uptimeString += `${days}d `;
+      if (hours > 0 || days > 0) uptimeString += `${hours}h `;
+      if (minutes > 0 || hours > 0 || days > 0) uptimeString += `${minutes}m `;
+      uptimeString += `${seconds}s`;
+
+      bot.say(
+        event.target,
+        `${event.nick}, I have been online for: ${uptimeString.trim()}`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   help: {
     description: "This help command",
     usage: [`Syntax: ${prefix}help <command>`, `Example: +help ping`],
