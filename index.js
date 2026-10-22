@@ -133,6 +133,19 @@ const commands = {
   },
 
   // The commands below should be restricted
+  say: {
+    description: "Send a message from the bot in another channel",
+    usage: [
+      `Syntax: ${prefix}say <channel> <message>`,
+      "Example: +say #channel Welcome",
+    ],
+    response: (bot, event, args) => {
+      args.shift();
+      const channel = args.shift();
+      const message = args.join(" ");
+      bot.say(channel, message);
+    },
+  },
   reboot: {
     description: "Reboots the bot",
     usage: [`Syntax: ${prefix}reboot`, "Example: +reboot"],
