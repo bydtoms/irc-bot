@@ -145,6 +145,8 @@ const commands = {
       const message = args.join(" ");
       bot.say(channel, message);
     },
+    numOfParams: 2,
+    isRestricted: true,
   },
   reboot: {
     description: "Reboots the bot",
