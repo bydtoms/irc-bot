@@ -15,7 +15,7 @@ const relays = process.env.RELAYS.split(", ");
 const commands = {
   help: {
     description: "This help command",
-    usage: ["Syntax: +help <command>", "Example: +help ping"],
+    usage: [`Syntax: ${prefix}help <command>`, `Example: +help ping`],
     response: (bot, event, args) => {
       const cmd = commands[args[1]];
       if (cmd) {
@@ -33,7 +33,7 @@ const commands = {
   },
   rules: {
     description: "Delivers the rules to a user",
-    usage: ["+rules <user>", "Example: +rules bob"],
+    usage: [`Syntax: ${prefix}rules <user>`, "Example: +rules bob"],
     response: (bot, event, args) => {
       bot.say(
         event.target,
@@ -45,7 +45,7 @@ const commands = {
   },
   staff: {
     description: "Shows the staff list",
-    usage: ["+staff", "Example: +staff"],
+    usage: [`Syntax: ${prefix}staff`, "Example: +staff"],
     response: (bot, event) => {
       bot.say(
         event.target,
@@ -57,7 +57,7 @@ const commands = {
   },
   ping: {
     description: 'Responds with "Pong" to check if the bot is responsive',
-    usage: ["+ping", "Example: +ping"],
+    usage: [`Syntax: ${prefix}ping`, "Example: +ping"],
     response: (bot, event) => {
       bot.say(event.target, `Pong`);
     },
@@ -66,7 +66,7 @@ const commands = {
   },
   pong: {
     description: 'Responds with "Ping" to check if the bot is responsive',
-    usage: ["+pong", "Example: +pong"],
+    usage: [`Syntax: ${prefix}pong`, "Example: +pong"],
     response: (bot, event) => {
       bot.say(event.target, `Ping`);
     },
@@ -75,7 +75,7 @@ const commands = {
   },
   greet: {
     description: "Greets the user",
-    usage: ["+greet", "Example: +greet"],
+    usage: [`Syntax: ${prefix}greet`, "Example: +greet"],
     response: (bot, event) => {
       bot.say(event.target, `Hi ${event.nick}!`);
     },
@@ -86,7 +86,7 @@ const commands = {
     description:
       'Give something to another user. If no user is provided, "everyone" will be used',
     usage: [
-      "+give <item> [user]",
+      `Syntax: ${prefix}give <item> [user]`,
       "Example 1: +give cookie",
       "Example 2: +give cookie bob",
     ],
@@ -102,7 +102,7 @@ const commands = {
   slap: {
     description: "Slap another user, or everone, with something",
     usage: [
-      "+slap [user] [item]",
+      `Syntax: ${prefix}slap [user] [item]`,
       "Example 1: +slap",
       "Example 2: +slap bob",
       "Example 3: +slap bob closed palm",
@@ -135,7 +135,7 @@ const commands = {
   // The commands below should be restricted
   reboot: {
     description: "Reboots the bot",
-    usage: ["+reboot", "Example: +reboot"],
+    usage: [`Syntax: ${prefix}reboot`, "Example: +reboot"],
     response: (bot, event, args) => {
       console.log(
         `Reboot command triggered by ${event.nick} in ${event.target}`,
@@ -152,7 +152,7 @@ const commands = {
   },
   join: {
     description: "Tell the bot to join a channel",
-    usage: ["+join", "Example: +join #general"],
+    usage: [`Syntax: ${prefix}join`, "Example: +join #general"],
     response: (bot, event, args) => {
       bot.join(args[1]);
     },
@@ -162,7 +162,10 @@ const commands = {
   part: {
     description:
       "Tell the bot to leave a channel with an optional leaving message",
-    usage: ["+part [channel] [message]", "Example: +part #general"],
+    usage: [
+      `Syntax: ${prefix}part [channel] [message]`,
+      "Example: +part #general",
+    ],
     response: (bot, event, args) => {
       bot.part(`${args[1] || event.target}, ${args[2] || "beep boop byebye"}`);
     },
@@ -171,7 +174,7 @@ const commands = {
   },
   voice: {
     description: "Give a user voice",
-    usage: ["+voice <user>", "Example: +voice bob"],
+    usage: [`Syntax: ${prefix}voice <user>`, "Example: +voice bob"],
     response: (bot, event, args) => {
       console.log(
         `Giving voice to ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -183,7 +186,7 @@ const commands = {
   },
   devoice: {
     description: "Remove voice from a user",
-    usage: ["+devoice <user>", "Example: +devoice bob"],
+    usage: [`Syntax: ${prefix}devoice <user>`, "Example: +devoice bob"],
     response: (bot, event, args) => {
       console.log(
         `Removing voice from ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -195,7 +198,7 @@ const commands = {
   },
   op: {
     description: "Give a user operator priviledges",
-    usage: ["+op <user>", "Example: +op bob"],
+    usage: [`Syntax: ${prefix}op <user>`, "Example: +op bob"],
     response: (bot, event, args) => {
       console.log(
         `Giving ops to ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -207,7 +210,7 @@ const commands = {
   },
   deop: {
     description: "Remove operator priviledges from a user",
-    usage: ["+deop <user>", "Example: +deop bob"],
+    usage: [`Syntax: ${prefix}deop <user>`, "Example: +deop bob"],
     response: (bot, event, args) => {
       console.log(
         `Removing ops from ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -219,7 +222,7 @@ const commands = {
   },
   hop: {
     description: "Give a user half-operator priviledges",
-    usage: ["+hop <user>", "Example: +hop bob"],
+    usage: [`Syntax: ${prefix}hop <user>`, "Example: +hop bob"],
     response: (bot, event, args) => {
       console.log(
         `Giving hops to ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -231,7 +234,7 @@ const commands = {
   },
   dehop: {
     description: "Remove half-operator priviledges from a user",
-    usage: ["+dehop <user>", "Example: +dehop bob"],
+    usage: [`Syntax: ${prefix}dehop <user>`, "Example: +dehop bob"],
     response: (bot, event, args) => {
       console.log(
         `Removing hops from ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -243,7 +246,10 @@ const commands = {
   },
   kick: {
     description: "Kick a user from the channel",
-    usage: ["+kick <user> [reason]", "Example: +kick bob Spamming"],
+    usage: [
+      `Syntax: ${prefix}kick <user> [reason]`,
+      "Example: +kick bob Spamming",
+    ],
     response: (bot, event, args) => {
       const targetUser = args[1];
       let reason = "";
@@ -262,7 +268,7 @@ const commands = {
   },
   ban: {
     description: "Ban a user from the channel",
-    usage: ["+ban <user>", "Example: +ban bob"],
+    usage: [`Syntax: ${prefix}ban <user>`, "Example: +ban bob"],
     response: (bot, event, args) => {
       const mask = "!*@*";
       args[1] += mask;
@@ -276,7 +282,7 @@ const commands = {
   },
   unban: {
     description: "Unban a user from the channel",
-    usage: ["+unban <user>", "Example: +unban bob"],
+    usage: [`Syntax: ${prefix}unban <user>`, "Example: +unban bob"],
     response: (bot, event, args) => {
       const mask = "!*@*";
       args[1] += mask;
@@ -290,7 +296,10 @@ const commands = {
   },
   kickban: {
     description: "Ban and kick a user from the channel",
-    usage: ["+kickban <user> [reason]", "Example: +kickban bob Spamming"],
+    usage: [
+      `Syntax: ${prefix}kickban <user> [reason]`,
+      "Example: +kickban bob Spamming",
+    ],
     response: (bot, event, args) => {
       const nickToTarget = args[1];
       const mask = `${nickToTarget}!*@*`;
