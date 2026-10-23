@@ -6,6 +6,8 @@ const { Client, Events, GatewayIntentBits } = require("discord.js");
 
 const jokeData = readFileSync("./assets/jokes.json");
 const jokes = JSON.parse(jokeData);
+const timezoneData = readFileSync("./assets/timezones.json");
+const timezones = JSON.parse(timezoneData);
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -62,6 +64,53 @@ const commands = {
       bot.say(event.target, joke.punchline);
     },
     numOfParams: 0,
+    isRestricted: false,
+  },
+  time: {
+    description: "Shows the current time in a specified city",
+    usage: [`Syntax: ${prefix}time <city>`, "Example: +time london"],
+    response: (bot, event, args) => {
+      if (!args[1]) {
+        bot.notice(
+          event.target,
+          `Syntax: ${prefix}time <city>. Example: +time london`,
+        );
+        return;
+      }
+
+      // Normalize input by joining arguments in case of multi-word cities (e.g., "new york")
+      const cityInput = args.slice(1).join("").toLowerCase();
+
+      const timeZone = timezones[cityInput];
+
+      if (!timeZone) {
+        bot.notice(
+          event.target,
+          `Unknown city: "${args[1]}". Try a major global city.`,
+        );
+        return;
+      }
+
+      try {
+        const options = {
+          timeZone: timeZone,
+          dateStyle: "full",
+          timeStyle: "medium",
+        };
+
+        const formatter = new Intl.DateTimeFormat("en-GB", options);
+        const formattedTime = formatter.format(new Date());
+
+        const displayCity = args[1].charAt(0).toUpperCase() + args[1].slice(1);
+        bot.say(
+          event.target,
+          `Current time in ${displayCity} (${timeZone}): ${formattedTime}`,
+        );
+      } catch (error) {
+        bot.notice(event.target, `Could not retrieve time for ${args[1]}.`);
+      }
+    },
+    numOfParams: 1,
     isRestricted: false,
   },
   uptime: {
