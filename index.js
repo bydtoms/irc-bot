@@ -463,11 +463,11 @@ const serverConfigs = [
     ssl: true,
     nick: process.env.LIBERA_NICK,
     username: process.env.LIBERA_USERNAME,
-    // gecos: process.env.LIBERA_GECOS,
-    // account: {
-    //   account: process.env.LIBERA_ACCOUNT,
-    //   password: process.env.LIBERA_PASSWORD,
-    // },
+    gecos: process.env.LIBERA_GECOS,
+    account: {
+      account: process.env.LIBERA_ACCOUNT,
+      password: process.env.LIBERA_PASSWORD,
+    },
     autojoinChannels: process.env.LIBERA_AUTOJOIN_CHANNELS.split(", "),
   },
 ];
