@@ -3,7 +3,7 @@ require("dotenv").config();
 const irc = require("irc-framework");
 const { Client, Events, GatewayIntentBits } = require("discord.js");
 
-const prefix = "+";
+let prefix = "+";
 const cooldownTime = 5000;
 
 const userCooldowns = new Map();
@@ -397,6 +397,48 @@ const commands = {
     numOfParams: 1,
     isRestricted: true,
   },
+  prefix: {
+    description: "Change the bot's prefix",
+    usage: [
+      `Syntax: ${prefix}prefix <newPrefix>`,
+      `Example: ${prefix}prefix +`,
+    ],
+    response: (bot, event, args) => {
+      console.log(`Changing prefix to ${args[1]}`);
+      prefix = args[1];
+      bot.say(event.target, `Prefix changed to ${prefix}`);
+    },
+    numOfParams: 1,
+    isRestricted: true,
+  },
+  auth: {
+    description: "List of nicks authorised to use restricted commands",
+    usage: [`Syntax: ${prefix}auth`, `Example: ${prefix}auth`],
+    response: (bot, event, args) => {
+      console.log(`Showing authoried users to ${event.nick}`);
+      const authUsers = authorisedUsers.join(", ");
+      bot.notice(
+        event.nick,
+        `Users authorised to use restricted commands: ${authUsers}`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: true,
+  },
+  // raw: {
+  //   description: "Ban a user from the channel",
+  //   usage: [`Syntax: ${prefix}ban <user>`, "Example: +ban bob"],
+  //   response: (bot, event, args) => {
+  //     const mask = "!*@*";
+  //     args[1] += mask;
+  //     console.log(
+  //       `Banning ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
+  //     );
+  //     bot.mode(event.target, "+b", args[1]);
+  //   },
+  //   numOfParams: 1,
+  //   isRestricted: true,
+  // },
 };
 
 const serverConfigs = [
