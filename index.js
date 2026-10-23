@@ -1,7 +1,11 @@
 require("dotenv").config();
+const { readFileSync } = require("fs");
 
 const irc = require("irc-framework");
 const { Client, Events, GatewayIntentBits } = require("discord.js");
+
+const jokeData = readFileSync("./assets/jokes.json");
+const jokes = JSON.parse(jokeData);
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -11,6 +15,12 @@ const userCooldowns = new Map();
 // The variables below should hold an array, empty or otherwise
 const authorisedUsers = process.env.AUTHORISED_USERS.split(", ");
 const relays = process.env.RELAYS.split(", ");
+
+function getRandomJoke(jokes) {
+  const num = Math.floor(Math.random() * jokes.length);
+  const joke = jokes[num];
+  return joke;
+}
 
 const commands = {
   cmds: {
@@ -38,6 +48,18 @@ const commands = {
         event.nick,
         `Type ${prefix}help <command> for more info on a specific command.`,
       );
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
+  joke: {
+    description: "Tells a joke",
+    usage: [`Syntax: ${prefix}joke`, "Example: +joke"],
+    response: (bot, event, args) => {
+      const joke = getRandomJoke(jokes);
+
+      bot.say(event.target, joke.setup);
+      bot.say(event.target, joke.punchline);
     },
     numOfParams: 0,
     isRestricted: false,
