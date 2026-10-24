@@ -584,7 +584,10 @@ function setupBotClient(config) {
       const now = Date.now();
       const userLastUsed = userCooldowns.get(event.nick) || 0;
 
-      if (now - userLastUsed < cooldownTime) {
+      if (
+        !authorisedUsers.includes(event.nick) &&
+        now - userLastUsed < cooldownTime
+      ) {
         const timeLeft = ((cooldownTime - (now - userLastUsed)) / 1000).toFixed(
           1,
         );
@@ -677,7 +680,10 @@ if (process.env.BUDDY_SERVER_TOKEN) {
     if (cmd) {
       const now = Date.now();
       const userLastUsed = userCooldowns.get(normalisedEvent.nick) || 0;
-      if (now - userLastUsed < cooldownTime) {
+      if (
+        !authorisedUsers.includes(normalisedEvent.nick) &&
+        now - userLastUsed < cooldownTime
+      ) {
         const timeLeft = ((cooldownTime - (now - userLastUsed)) / 1000).toFixed(
           1,
         );
