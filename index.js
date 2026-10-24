@@ -24,6 +24,13 @@ function getRandomJoke(jokes) {
   return joke;
 }
 
+function getTimezones() {
+  let timezoneKeys = Object.keys(timezones);
+  timezoneKeys.sort().join(", ");
+  timezoneKeys = timezoneKeys.join(", ");
+  return timezoneKeys;
+}
+
 const commands = {
   cmds: {
     description: "Shows a list of all available commands",
@@ -67,7 +74,7 @@ const commands = {
     isRestricted: false,
   },
   time: {
-    description: "Shows the current time in a specified city",
+    description: `Shows the current time in a specified city. Use ${prefix}timezones to see available timezones.`,
     usage: [`Syntax: ${prefix}time <city>`, "Example: +time london"],
     response: (bot, event, args) => {
       if (!args[1]) {
@@ -111,6 +118,15 @@ const commands = {
       }
     },
     numOfParams: 1,
+    isRestricted: false,
+  },
+  timezones: {
+    description: `Show available timezones for ${prefix}time`,
+    usage: [`Syntax: ${prefix}timezones`, `Example: ${prefix}timezones`],
+    response: (bot, event, args) => {
+      bot.notice(event.nick, getTimezones());
+    },
+    numOfParams: 0,
     isRestricted: false,
   },
   uptime: {
