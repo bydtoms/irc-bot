@@ -403,6 +403,16 @@ const commands = {
     numOfParams: 0,
     isRestricted: true,
   },
+  nick: {
+    description: "Change the bot's nickname",
+    usage: [`Syntax: ${prefix}nick`, `Example: ${prefix}nick bob`],
+    response: (bot, event, args) => {
+      console.log(`Changing nick to ${args[1]}`);
+      bot.raw(`NICK ${args[1]}`);
+    },
+    numOfParams: 1,
+    isRestricted: true,
+  },
   kick: {
     description: "Kick a user from the channel",
     usage: [
