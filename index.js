@@ -217,6 +217,18 @@ const commands = {
     numOfParams: 0,
     isRestricted: false,
   },
+  sark: {
+    description: "Shows everyone you're being sarcastic",
+    usage: [`Syntax: ${prefix}sark`, `Example ${prefix}sark`],
+    response: (bot, event) => {
+      bot.say(
+        event.target,
+        `${event.nick} holds up a comically large sign that reads "SARCASM", just like Bugs Bunny. What's up, Doc?`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   greet: {
     description: "Greets the user",
     usage: [`Syntax: ${prefix}greet`, "Example: +greet"],
