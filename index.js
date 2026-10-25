@@ -13,6 +13,7 @@ let prefix = "+";
 const cooldownTime = 5000;
 
 const userCooldowns = new Map();
+let userWarns = { test_user: 1 };
 
 // The variables below should hold an array, empty or otherwise
 const authorisedUsers = process.env.AUTHORISED_USERS.split(", ");
@@ -422,6 +423,42 @@ const commands = {
     response: (bot, event, args) => {
       console.log(`Changing nick to ${args[1]}`);
       bot.raw(`NICK ${args[1]}`);
+    },
+    numOfParams: 1,
+    isRestricted: true,
+  },
+  warn: {
+    description: "Give a user a warning.",
+    usage: [
+      `Syntax: ${prefix}warn <user> <reason>`,
+      `Example: ${prefix}warn bob Broke rule 1`,
+    ],
+    response: (bot, event, args) => {
+      const targetUser = args[1];
+      let reason = "";
+      if (args.length > 2) {
+        for (let i = 2; i < args.length; i++) {
+          reason += `${args[i]} `;
+        }
+      }
+      if (userWarns[targetUser]) {
+        userWarns[targetUser] += 1;
+      } else {
+        userWarns[targetUser] = 1;
+      }
+      console.log(userWarns);
+      console.log(
+        `Warning ${targetUser} from ${event.target}. Reason: ${reason}. Initiator: ${event.nick}`,
+      );
+      bot.say(
+        event.target,
+        `${args[1]}, You have recieved a warning. Reason: ${reason}`,
+      );
+      bot.say(
+        event.target,
+        `${args[1]}, You currently have ${userWarns[targetUser]} warnings. Further warnings may result in a ban.`,
+      );
+      // bot.raw(`KICK ${event.target} ${targetUser} :${reason.trim()}`);
     },
     numOfParams: 1,
     isRestricted: true,
