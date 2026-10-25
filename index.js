@@ -458,7 +458,10 @@ const commands = {
         event.target,
         `${args[1]}, You currently have ${userWarns[targetUser]} warnings. Further warnings may result in a ban.`,
       );
-      // bot.raw(`KICK ${event.target} ${targetUser} :${reason.trim()}`);
+      if (userWarns[targetUser] > 3) {
+        bot.raw(`KICK ${event.target} ${targetUser} :Too many warnings`);
+        bot.mode(event.target, "+b", targetUser);
+      }
     },
     numOfParams: 1,
     isRestricted: true,
