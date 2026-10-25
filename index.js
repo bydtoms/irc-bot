@@ -48,6 +48,7 @@ const commands = {
       });
 
       // Format them into a comma-separated list with the prefix
+      availableCmds.sort();
       const commandList = availableCmds
         .map((cmd) => `${prefix}${cmd}`)
         .join(", ");
