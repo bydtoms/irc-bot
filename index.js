@@ -488,6 +488,31 @@ const commands = {
     numOfParams: 1,
     isRestricted: true,
   },
+  inviteon: {
+    description:
+      "Turn on invite mode for the channel and add exemptions for all current users",
+    usage: [`Syntax: ${prefix}inviteon`, `Example: ${prefix}inviteon`],
+    response: (bot, event, args) => {
+      const channel = bot.channel(event.target);
+      channel.updateUsers(() => {
+        const nicks = [];
+        const users = channel.users;
+
+        users.forEach((user) => {
+          nicks.push(user.nick);
+        });
+
+        bot.mode(event.target, "+i");
+
+        nicks.forEach((nick) => {
+          const target = nick + "!*@*";
+          bot.mode(event.target, "+I", target);
+        });
+      });
+    },
+    numOfParams: 0,
+    isRestricted: true,
+  },
   ban: {
     description: "Ban a user from the channel",
     usage: [`Syntax: ${prefix}ban <user>`, "Example: +ban bob"],
@@ -527,7 +552,7 @@ const commands = {
       const mask = `${nickToTarget}!*@*`;
 
       let reason = "";
-      if (args.length > 2) {
+      if (args.ength > 2) {
         for (let i = 2; i < args.length; i++) {
           reason += `${args[i]} `;
         }
