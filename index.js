@@ -73,7 +73,7 @@ const commands = {
       bot.say(event.target, joke.punchline);
     },
     numOfParams: 0,
-    isRestricted: false,
+    isRestricted: true,
   },
   time: {
     description: `Shows the current time in a specified city. Use ${prefix}timezones to see available timezones.`,
