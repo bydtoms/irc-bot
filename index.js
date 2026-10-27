@@ -547,20 +547,20 @@ const commands = {
     numOfParams: 1,
     isRestricted: true,
   },
-  prefix: {
-    description: "Change the bot's prefix",
-    usage: [
-      `Syntax: ${prefix}prefix <newPrefix>`,
-      `Example: ${prefix}prefix +`,
-    ],
-    response: (bot, event, args) => {
-      console.log(`Changing prefix to ${args[1]}`);
-      prefix = args[1];
-      bot.say(event.target, `Prefix changed to ${prefix}`);
-    },
-    numOfParams: 1,
-    isRestricted: true,
-  },
+  // prefix: {
+  //   description: "Change the bot's prefix",
+  //   usage: [
+  //     `Syntax: ${prefix}prefix <newPrefix>`,
+  //     `Example: ${prefix}prefix +`,
+  //   ],
+  //   response: (bot, event, args) => {
+  //     console.log(`Changing prefix to ${args[1]}`);
+  //     prefix = args[1];
+  //     bot.say(event.target, `Prefix changed to ${prefix}`);
+  //   },
+  //   numOfParams: 1,
+  //   isRestricted: true,
+  // },
   auth: {
     description: "List of nicks authorised to use restricted commands",
     usage: [`Syntax: ${prefix}auth`, `Example: ${prefix}auth`],
