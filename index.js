@@ -757,6 +757,10 @@ if (process.env.BUDDY_SERVER_TOKEN) {
       message: message.content,
     };
 
+    console.log(
+      `<${normalisedEvent.networkName}> ${normalisedEvent.target}|<${normalisedEvent.nick}> ${normalisedEvent.message}`,
+    );
+
     // remap commands that don't work with discord
     const adapter = {
       say: (target, msg) => message.channel.send(msg),
