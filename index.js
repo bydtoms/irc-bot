@@ -9,6 +9,8 @@ const jokes = JSON.parse(jokeData);
 const timezoneData = readFileSync("./assets/timezones.json");
 const timezones = JSON.parse(timezoneData);
 
+const VERSION = "1.0.0";
+
 let prefix = "+";
 const cooldownTime = 5000;
 
