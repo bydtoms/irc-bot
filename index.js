@@ -133,6 +133,18 @@ const commands = {
     numOfParams: 0,
     isRestricted: false,
   },
+  version: {
+    description: "Shows bot version",
+    usage: [`Syntax: ${prefix}version`, `Example: ${prefix}version`],
+    response: (bot, event, args) => {
+      bot.say(
+        event.target,
+        `${event.nick}, The currently running version of this bot is: v${VERSION}`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   uptime: {
     description: "Shows how long the bot has been online",
     usage: [`Syntax: ${prefix}uptime`, "Example: +uptime"],
