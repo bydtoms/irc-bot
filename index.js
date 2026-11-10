@@ -9,7 +9,7 @@ const jokes = JSON.parse(jokeData);
 const timezoneData = readFileSync("./assets/timezones.json");
 const timezones = JSON.parse(timezoneData);
 
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -666,6 +666,11 @@ function setupBotClient(config) {
 
   bot.on("registered", () => {
     console.log("Connected successfully!");
+
+    if (config.name === "Libera") {
+      console.log("Setting bot mode '+B'");
+      bot.raw(`mode ${config.nick} +B`);
+    }
 
     console.log("Waiting...");
     setTimeout(() => {
