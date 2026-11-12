@@ -9,7 +9,7 @@ const jokes = JSON.parse(jokeData);
 const timezoneData = readFileSync("./assets/timezones.json");
 const timezones = JSON.parse(timezoneData);
 
-const VERSION = "1.2.0";
+const VERSION = "1.2.1";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -197,7 +197,7 @@ const commands = {
     response: (bot, event, args) => {
       bot.say(
         event.target,
-        `${args[1]}, please read the rules here: https://anotepad.com/note/read/dptbj2xf`,
+        `${args[1]}, please read the rules here: https://anotepad.com/note/read/mya6hmqb`,
       );
     },
     numOfParams: 1,
