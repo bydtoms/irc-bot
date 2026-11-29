@@ -77,6 +77,26 @@ const commands = {
     numOfParams: 0,
     isRestricted: true,
   },
+  mock: {
+    description: "Repeats text in alternating mocking caps",
+    usage: [
+      `Syntax: ${prefix}mock <text>`,
+      `Example: ${prefix}mock I love Mondays`,
+    ],
+    response: (bot, event, args) => {
+      const text = args.slice(1).join(" ");
+      const mocked = text
+        .split("")
+        .map((char, i) =>
+          i % 2 === 0 ? char.toLowerCase() : char.toUpperCase(),
+        )
+        .join("");
+
+      bot.say(event.target, mocked);
+    },
+    numOfParams: 1,
+    isRestricted: false,
+  },
   "8ball": {
     description: "Ask the Magic 8-Ball a yes/no question",
     usage: [
