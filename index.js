@@ -77,6 +77,29 @@ const commands = {
     numOfParams: 0,
     isRestricted: true,
   },
+  "8ball": {
+    description: "Ask the Magic 8-Ball a yes/no question",
+    usage: [`Syntax: ${prefix}8ball <question>`, `Example: ${prefix}8ball Will it rain today?`],
+    response: (bot, event, args) => {
+      const answers = [
+        "It is certain.",
+        "Without a doubt.",
+        "Yes, definitely.",
+        "Ask again later.",
+        "Better not tell you now.",
+        "Cannot predict now.",
+        "Don't count on it.",
+        "My sources say no.",
+        "Outlook not so good.",
+        "Very doubtful."
+      ];
+      const reply = answers[Math.floor(Math.random() * answers.length)];
+      bot.say(event.target, `🎱 ${event.nick}: ${reply}`);
+    },
+    numOfParams: 1,
+    isRestricted: false,
+  },
+  
   time: {
     description: `Shows the current time in a specified city. Use ${prefix}timezones to see available timezones.`,
     usage: [`Syntax: ${prefix}time <city>`, "Example: +time london"],
