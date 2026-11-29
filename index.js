@@ -97,7 +97,7 @@ const commands = {
       if (!timeZone) {
         bot.notice(
           event.target,
-          `Unknown city: "${args[1]}". Try a major global city.`,
+          `Unknown city: "${args[1]}". Try a major global city or use +timezones to see a list of all accepted timezones.`,
         );
         return;
       }
@@ -732,7 +732,7 @@ function setupBotClient(config) {
       if (messageAsAString.length < cmd.numOfParams + 1) {
         bot.notice(
           event.target,
-          `${event.nick}, you did not provide enough aruments for this command. The ${prefix}${command} requires at least ${cmd.numOfParams} arguments`,
+          `${event.nick}, you did not provide enough aruments for this command. The ${prefix}${command} requires at least ${cmd.numOfParams} arguments. use ${prefix}help ${command} for more information`,
         );
         return;
       }
