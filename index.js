@@ -77,6 +77,31 @@ const commands = {
     numOfParams: 0,
     isRestricted: true,
   },
+  flip: {
+    description: "Flips a table in frustration",
+    usage: [
+      `Syntax: ${prefix}flip [reason]`,
+      `Example: ${prefix}flip Monday mornings`,
+    ],
+    response: (bot, event, args) => {
+      const reason = args.slice(1).join(" ");
+      const text = reason
+        ? `${event.nick}: (╯°□°)╯︵ ┻━┻ (${reason})`
+        : `${event.nick}: (╯°□°)╯︵ ┻━┻`;
+      bot.say(event.target, text);
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
+  unflip: {
+    description: "Politely puts the table back",
+    usage: [`Syntax: ${prefix}unflip`, `Example: ${prefix}unflip`],
+    response: (bot, event) => {
+      bot.say(event.target, `${event.nick}: ┬─┬ノ( º _ ºノ)`);
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   mock: {
     description: "Repeats text in alternating mocking caps",
     usage: [
