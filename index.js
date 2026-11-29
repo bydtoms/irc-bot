@@ -79,7 +79,10 @@ const commands = {
   },
   "8ball": {
     description: "Ask the Magic 8-Ball a yes/no question",
-    usage: [`Syntax: ${prefix}8ball <question>`, `Example: ${prefix}8ball Will it rain today?`],
+    usage: [
+      `Syntax: ${prefix}8ball <question>`,
+      `Example: ${prefix}8ball Will it rain today?`,
+    ],
     response: (bot, event, args) => {
       const answers = [
         "It is certain.",
@@ -91,7 +94,7 @@ const commands = {
         "Don't count on it.",
         "My sources say no.",
         "Outlook not so good.",
-        "Very doubtful."
+        "Very doubtful.",
       ];
       const reply = answers[Math.floor(Math.random() * answers.length)];
       bot.say(event.target, `🎱 ${event.nick}: ${reply}`);
@@ -796,9 +799,10 @@ function setupBotClient(config) {
         !authorisedUsers.includes(event.nick) &&
         now - userLastUsed < cooldownTime
       ) {
-        const timeLeft = ((cooldownTime - (now - userLastUsed)) / 1000).toFixed(
-          1,
-        );
+        const timeLeft = (
+          (cooldownTime - (now - userLastUsed)) /
+          1000
+        ).toFixed(1);
         bot.notice(
           event.nick,
           `Please wait ${timeLeft}s before using another command.`,
@@ -896,16 +900,20 @@ if (process.env.BUDDY_SERVER_TOKEN) {
         !authorisedUsers.includes(normalisedEvent.nick) &&
         now - userLastUsed < cooldownTime
       ) {
-        const timeLeft = ((cooldownTime - (now - userLastUsed)) / 1000).toFixed(
-          1,
-        );
+        const timeLeft = (
+          (cooldownTime - (now - userLastUsed)) /
+          1000
+        ).toFixed(1);
         adapter.notice(
           normalisedEvent.nick,
           `Please wait ${timeLeft}s before using another command.`,
         );
         return;
       }
-      if (cmd.isRestricted && !authorisedUsers.includes(normalisedEvent.nick)) {
+      if (
+        cmd.isRestricted &&
+        !authorisedUsers.includes(normalisedEvent.nick)
+      ) {
         adapter.say(
           normalisedEvent.target,
           `Sorry ${normalisedEvent.nick}, you don't have permission to use ${prefix}${command}.`,
