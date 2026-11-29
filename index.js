@@ -163,7 +163,7 @@ const commands = {
       const breakdown = count > 1 ? ` (${rolls.join(", ")})` : "";
       bot.say(
         event.target,
-        `🎲 ${event.nick} rolled ${input}: **${total}**${breakdown}`,
+        `🎲 ${event.nick} rolled ${input}: ${total} ${breakdown}`,
       );
     },
     numOfParams: 0,
