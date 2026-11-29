@@ -191,6 +191,22 @@ const commands = {
       }
     },
   },
+  praiseme: {
+    description: "Gives you some praise",
+    usage: [`Syntax: ${prefix}praiseme`, "Example: +praise me"],
+    response: (bot, event, args) => {
+      if (event.nick === "anstee") {
+        bot.say(event.target, `OMG, ${event.nick} is an incredible person!`);
+      } else {
+        bot.say(
+          event.target,
+          `OMG, ${event.nick} is an incredible person! Not quite as good as anstee though.`,
+        );
+      }
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   rules: {
     description: "Delivers the rules to a user",
     usage: [`Syntax: ${prefix}rules <user>`, "Example: +rules bob"],
