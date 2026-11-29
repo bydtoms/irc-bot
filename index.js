@@ -99,7 +99,53 @@ const commands = {
     numOfParams: 1,
     isRestricted: false,
   },
-  
+  roll: {
+    description: "Rolls dice (defaults to 1d6, or accepts NdN format)",
+    usage: [
+      `Syntax: ${prefix}roll [NdN]`,
+      `Example 1: ${prefix}roll`,
+      `Example 2: ${prefix}roll 2d20`,
+    ],
+    response: (bot, event, args) => {
+      const input = args[1] ? args[1].toLowerCase() : "1d6";
+      const match = input.match(/^(\d+)d(\d+)$/);
+
+      if (!match) {
+        bot.notice(
+          event.nick,
+          `Invalid format. Use NdN (e.g., ${prefix}roll 2d6).`,
+        );
+        return;
+      }
+
+      const count = Math.min(parseInt(match[1], 10), 20); // Cap at 20 dice to prevent spam
+      const sides = Math.min(parseInt(match[2], 10), 1000);
+
+      if (count < 1 || sides < 2) {
+        bot.notice(
+          event.nick,
+          "Please roll at least 1 die with 2 or more sides.",
+        );
+        return;
+      }
+
+      const rolls = [];
+      let total = 0;
+      for (let i = 0; i < count; i++) {
+        const roll = Math.floor(Math.random() * sides) + 1;
+        rolls.push(roll);
+        total += roll;
+      }
+
+      const breakdown = count > 1 ? ` (${rolls.join(", ")})` : "";
+      bot.say(
+        event.target,
+        `🎲 ${event.nick} rolled ${input}: **${total}**${breakdown}`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   time: {
     description: `Shows the current time in a specified city. Use ${prefix}timezones to see available timezones.`,
     usage: [`Syntax: ${prefix}time <city>`, "Example: +time london"],
