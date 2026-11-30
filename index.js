@@ -67,7 +67,7 @@ const jokes = JSON.parse(jokeData);
 const timezoneData = readFileSync("./assets/timezones.json");
 const timezones = JSON.parse(timezoneData);
 
-const VERSION = "1.10.0";
+const VERSION = "1.11.0";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -134,6 +134,65 @@ const commands = {
     },
     numOfParams: 0,
     isRestricted: true,
+  },
+  wiki: {
+    description: "Fetches a short Wikipedia summary for a topic",
+    usage: [
+      `Syntax: ${prefix}wiki <topic>`,
+      `Example: ${prefix}wiki Alan Turing`,
+    ],
+    response: async (bot, event, args) => {
+      const query = args.slice(1).join(" ");
+      try {
+        const res = await fetch(
+          `https://wikipedia.org{encodeURIComponent(query)}`,
+          {
+            headers: {
+              "User-Agent": "IRC-Discord-Bot/1.0 (https://github.com)",
+              Accept: "application/json",
+            },
+          },
+        );
+
+        if (res.status === 404) {
+          bot.say(
+            event.target,
+            `📚 No Wikipedia article found for "${query}".`,
+          );
+          return;
+        }
+
+        if (!res.ok) {
+          bot.notice(
+            event.nick,
+            "Wikipedia returned an error. Try again shortly.",
+          );
+          return;
+        }
+
+        const data = await res.json();
+
+        if (data.type === "disambiguation") {
+          bot.say(
+            event.target,
+            `📚 "${data.title}" has multiple meanings—be more specific or check: ${data.content_urls?.desktop?.page || ""}`,
+          );
+          return;
+        }
+
+        let summary = (data.extract || "").replace(/\s+/g, " ").trim();
+        if (summary.length > 260) {
+          summary = summary.slice(0, 257) + "...";
+        }
+
+        const url = data.content_urls?.desktop?.page || "";
+        bot.say(event.target, `📚 ${data.title}: ${summary} (${url})`);
+      } catch (err) {
+        bot.notice(event.nick, "Could not reach Wikipedia right now.");
+      }
+    },
+    numOfParams: 1,
+    isRestricted: false,
   },
   roulette: {
     description:
