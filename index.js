@@ -21,7 +21,7 @@ function saveKarma() {
 }
 
 function handleKarmaMessage(bot, event) {
-  // Matches standalone "something++" or "something--" (2 to 25 chars, letters/numbers/underscores/hyphens)
+  // Matches standalone "something++" (2 to 25 chars, letters/numbers/underscores/hyphens)
   const match = event.message.match(
     /(?:^|\s)([a-zA-Z0-9_-]{2,25})\+\+(?=\s|$)/,
   );
@@ -38,7 +38,7 @@ function handleKarmaMessage(bot, event) {
     return;
   }
 
-  // Cooldown check (uses your existing cooldownTime)
+  // Cooldown check (uses existing cooldownTime)
   const now = Date.now();
   const cooldownKey = `${network}:${event.nick.toLowerCase()}`;
   const lastUsed = karmaCooldowns.get(cooldownKey) || 0;
@@ -1202,7 +1202,7 @@ const commands = {
 
 const serverConfigs = [
   {
-    name: "Edgy",
+    name: "Edgy IRC",
     host: "irc.edgy1.net",
     port: 6697,
     ssl: true,
@@ -1216,7 +1216,7 @@ const serverConfigs = [
     autojoinChannels: process.env.EDGY_AUTOJOIN_CHANNELS.split(", "),
   },
   {
-    name: "Libera",
+    name: "Libera Chat",
     host: "irc.libera.chat",
     port: 6697,
     ssl: true,
