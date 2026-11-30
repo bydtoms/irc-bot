@@ -67,7 +67,43 @@ const jokes = JSON.parse(jokeData);
 const timezoneData = readFileSync("./assets/timezones.json");
 const timezones = JSON.parse(timezoneData);
 
-const VERSION = "1.12.0";
+const activeTrivia = new Map();
+
+function decodeHtml(text) {
+  return text
+    .replace(/&quot;/g, '"')
+    .replace(/&#039;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&rsquo;/g, "'")
+    .replace(/&ldquo;/g, '"')
+    .replace(/&rdquo;/g, '"');
+}
+
+function handleTriviaGuess(bot, event) {
+  if (relays.includes(event.nick)) return;
+
+  const network = event.networkName || "Unknown";
+  const channelKey = `${network}:${event.target}`;
+  const game = activeTrivia.get(channelKey);
+  if (!game) return;
+
+  const guess = event.message.trim().toLowerCase();
+  const isLetterMatch = guess === game.correctLetter.toLowerCase();
+  const isTextMatch = guess === game.correctAnswer.toLowerCase();
+
+  if (isLetterMatch || isTextMatch) {
+    clearTimeout(game.timer);
+    activeTrivia.delete(channelKey);
+    bot.say(
+      event.target,
+      `🎉 ${event.nick} got it! The answer was ${game.correctLetter}) ${game.correctAnswer}`,
+    );
+  }
+}
+
+const VERSION = "1.13.0";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -134,6 +170,99 @@ const commands = {
     },
     numOfParams: 0,
     isRestricted: true,
+  },
+  trivia: {
+    description:
+      "Starts a channel-wide multiple-choice trivia question (30s to answer)",
+    usage: [`Syntax: ${prefix}trivia`, `Example: ${prefix}trivia`],
+    response: async (bot, event) => {
+      const network = event.networkName || "Unknown";
+      const channelKey = `${network}:${event.target}`;
+
+      if (activeTrivia.has(channelKey)) {
+        const current = activeTrivia.get(channelKey);
+        bot.say(
+          event.target,
+          `❓ A trivia question is already active: ${current.question} (${current.optionsDisplay})`,
+        );
+        return;
+      }
+
+      try {
+        const host = "opentdb.com";
+        const endpoint = "/api.php?amount=1&type=multiple";
+        const res = await fetch(`https://${host}${endpoint}`, {
+          headers: {
+            Accept: "application/json",
+            "User-Agent": "BuddyIRCBot/1.7",
+          },
+        });
+        const data = await res.json();
+        const item = data.results?.at(0);
+
+        if (!item) {
+          bot.notice(
+            event.nick,
+            "Could not load a trivia question right now.",
+          );
+          return;
+        }
+
+        const question = decodeHtml(item.question);
+        const category = decodeHtml(item.category);
+        const correctAnswer = decodeHtml(item.correct_answer);
+        const allAnswers = item.incorrect_answers
+          .map((ans) => decodeHtml(ans))
+          .concat(correctAnswer);
+
+        // Shuffle the 4 options
+        for (let i = allAnswers.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const temp = allAnswers.at(i);
+          allAnswers.splice(i, 1, allAnswers.at(j));
+          allAnswers.splice(j, 1, temp);
+        }
+
+        const letters = ["A", "B", "C", "D"];
+        const correctIndex = allAnswers.indexOf(correctAnswer);
+        const correctLetter = letters.at(correctIndex);
+        const optionsDisplay = allAnswers
+          .map((ans, idx) => `${letters.at(idx)}) ${ans}`)
+          .join(" | ");
+
+        const timer = setTimeout(() => {
+          if (activeTrivia.has(channelKey)) {
+            activeTrivia.delete(channelKey);
+            bot.say(
+              event.target,
+              `⏰ Time's up! The correct answer was ${correctLetter}) ${correctAnswer}`,
+            );
+          }
+        }, 30000);
+
+        activeTrivia.set(channelKey, {
+          question,
+          optionsDisplay,
+          correctLetter,
+          correctAnswer,
+          timer,
+        });
+
+        bot.say(event.target, `❓ [${category}] ${question}`);
+        bot.say(
+          event.target,
+          `👉 ${optionsDisplay} (Reply A, B, C, or D in 30s!)`,
+        );
+      } catch (err) {
+        console.error("Trivia fetch error:", err);
+        bot.notice(
+          event.nick,
+          "Could not reach the trivia service right now.",
+        );
+      }
+    },
+    numOfParams: 0,
+    isRestricted: false,
   },
   weather: {
     description: "Shows the current weather for a city",
@@ -1140,6 +1269,7 @@ function setupBotClient(config) {
     );
 
     handleKarmaMessage(bot, event);
+    handleTriviaGuess(bot, event);
 
     if (!event.message.startsWith(prefix)) return;
 
@@ -1244,6 +1374,7 @@ if (process.env.BUDDY_SERVER_TOKEN) {
       },
     };
     handleKarmaMessage(adapter, normalisedEvent);
+    handleTriviaGuess(adapter, normalisedEvent);
 
     if (!normalisedEvent.message.startsWith(prefix)) return;
 
