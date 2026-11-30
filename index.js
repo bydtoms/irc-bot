@@ -67,7 +67,7 @@ const jokes = JSON.parse(jokeData);
 const timezoneData = readFileSync("./assets/timezones.json");
 const timezones = JSON.parse(timezoneData);
 
-const VERSION = "1.9.0";
+const VERSION = "1.10.0";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -134,6 +134,30 @@ const commands = {
     },
     numOfParams: 0,
     isRestricted: true,
+  },
+  roulette: {
+    description:
+      "Play a game of Russian Roulette (1 in 6 chance of getting kicked on IRC)",
+    usage: [`Syntax: ${prefix}roulette`, `Example: ${prefix}roulette`],
+    response: (bot, event) => {
+      const bang = Math.floor(Math.random() * 6) === 0;
+
+      if (!bang) {
+        bot.say(event.target, `🔫 *Click!* ${event.nick} survived.`);
+        return;
+      }
+
+      bot.say(event.target, `💥 *BANG!* ${event.nick} wasn't so lucky!`);
+
+      // On IRC, kick the user if bot.raw exists and the user isn't staff
+      if (bot.raw && !authorisedUsers.includes(event.nick)) {
+        bot.raw(
+          `KICK ${event.target} ${event.nick} :💥 BANG! Better luck next time.`,
+        );
+      }
+    },
+    numOfParams: 0,
+    isRestricted: false,
   },
   rate: {
     description: "Rates anything out of 10",
