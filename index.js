@@ -67,7 +67,7 @@ const jokes = JSON.parse(jokeData);
 const timezoneData = readFileSync("./assets/timezones.json");
 const timezones = JSON.parse(timezoneData);
 
-const VERSION = "1.11.0";
+const VERSION = "1.11.1";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -145,7 +145,7 @@ const commands = {
       const query = args.slice(1).join(" ");
       try {
         const res = await fetch(
-          `https://wikipedia.org{encodeURIComponent(query)}`,
+          `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(query)}`,
           {
             headers: {
               "User-Agent": "IRC-Discord-Bot/1.0 (https://github.com)",
