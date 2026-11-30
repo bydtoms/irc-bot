@@ -10,6 +10,55 @@ function saveRpsScores() {
   writeFileSync(rpsFile, JSON.stringify(rpsScores, null, 2));
 }
 
+const karmaFile = "./assets/karma.json";
+const karmaScores = existsSync(karmaFile)
+  ? JSON.parse(readFileSync(karmaFile, "utf8"))
+  : {};
+const karmaCooldowns = new Map();
+
+function saveKarma() {
+  writeFileSync(karmaFile, JSON.stringify(karmaScores, null, 2));
+}
+
+function handleKarmaMessage(bot, event) {
+  // Matches standalone "something++" or "something--" (2 to 25 chars, letters/numbers/underscores/hyphens)
+  const match = event.message.match(
+    /(?:^|\s)([a-zA-Z0-9_-]{2,25})\+\+(?=\s|$)/,
+  );
+  if (!match) return;
+
+  const target = match[1];
+  const action = match[2];
+  const key = target.toLowerCase();
+  const network = event.networkName || "Unknown";
+
+  // Prevent self-karma
+  if (key === event.nick.toLowerCase()) {
+    bot.notice(event.nick, "Nice try, you can't change your own karma!");
+    return;
+  }
+
+  // Cooldown check (uses your existing cooldownTime)
+  const now = Date.now();
+  const cooldownKey = `${network}:${event.nick.toLowerCase()}`;
+  const lastUsed = karmaCooldowns.get(cooldownKey) || 0;
+  if (!authorisedUsers.includes(event.nick) && now - lastUsed < cooldownTime) {
+    return; // Silently ignore spam
+  }
+  karmaCooldowns.set(cooldownKey, now);
+
+  if (!karmaScores[network]) karmaScores[network] = {};
+  if (!karmaScores[network][key]) {
+    karmaScores[network][key] = { name: target, score: 0 };
+  }
+
+  karmaScores[network][key].score += 1;
+  saveKarma();
+
+  const currentScore = karmaScores[network][key].score;
+  bot.say(event.target, `${target} now has ${currentScore} karma.`);
+}
+
 const irc = require("irc-framework");
 const { Client, Events, GatewayIntentBits } = require("discord.js");
 
@@ -18,7 +67,7 @@ const jokes = JSON.parse(jokeData);
 const timezoneData = readFileSync("./assets/timezones.json");
 const timezones = JSON.parse(timezoneData);
 
-const VERSION = "1.7.0";
+const VERSION = "1.8.0";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -85,6 +134,31 @@ const commands = {
     },
     numOfParams: 0,
     isRestricted: true,
+  },
+  karma: {
+    description:
+      "Check the karma score of a user or topic (use word++ to give karma)",
+    usage: [
+      `Syntax: ${prefix}karma [target]`,
+      `Example: ${prefix}karma coffee`,
+    ],
+    response: (bot, event, args) => {
+      const network = event.networkName || "Unknown";
+      const target = args[1] || event.nick;
+      const entry = karmaScores[network]?.[target.toLowerCase()];
+
+      if (!entry) {
+        bot.say(event.target, `${target} has 0 karma on ${network}.`);
+        return;
+      }
+
+      bot.say(
+        event.target,
+        `✨ ${entry.name} currently has ${entry.score} karma on ${network}.`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: false,
   },
   rps: {
     description:
@@ -925,6 +999,8 @@ function setupBotClient(config) {
       `<${config.name}> ${event.target}|<${event.nick}> ${event.message}`,
     );
 
+    handleKarmaMessage(bot, event);
+
     if (!event.message.startsWith(prefix)) return;
 
     const messageAsAString = event.message.split(" ");
@@ -1027,6 +1103,8 @@ if (process.env.BUDDY_SERVER_TOKEN) {
         message.channel.send("Channel modes cannot be changed on Discord.");
       },
     };
+    handleKarmaMessage(adapter, normalisedEvent);
+
     if (!normalisedEvent.message.startsWith(prefix)) return;
 
     const messageAsAString = normalisedEvent.message.split(" ");
