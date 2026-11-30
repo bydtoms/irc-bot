@@ -67,7 +67,7 @@ const jokes = JSON.parse(jokeData);
 const timezoneData = readFileSync("./assets/timezones.json");
 const timezones = JSON.parse(timezoneData);
 
-const VERSION = "1.11.1";
+const VERSION = "1.12.0";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -134,6 +134,42 @@ const commands = {
     },
     numOfParams: 0,
     isRestricted: true,
+  },
+  weather: {
+    description: "Shows the current weather for a city",
+    usage: [
+      `Syntax: ${prefix}weather <city>`,
+      `Example: ${prefix}weather London`,
+    ],
+    response: async (bot, event, args) => {
+      const city = args.slice(1).join(" ").trim();
+      try {
+        const url =
+          "https://wttr.in" +
+          encodeURIComponent(city) +
+          "?format=%l:+%c+%t+(feels+like+%f),+%w+wind,+%h+humidity";
+
+        const res = await fetch(url, {
+          headers: { "User-Agent": "BuddyIRCBot/1.7" },
+        });
+
+        if (!res.ok) {
+          bot.say(event.target, `🌦️ Could not find weather for "${city}".`);
+          return;
+        }
+
+        const report = (await res.text()).trim();
+        bot.say(event.target, `🌦️ ${report}`);
+      } catch (err) {
+        console.error("Weather fetch error:", err);
+        bot.notice(
+          event.nick,
+          "Could not reach the weather service right now.",
+        );
+      }
+    },
+    numOfParams: 1,
+    isRestricted: false,
   },
   wiki: {
     description: "Fetches a short Wikipedia summary for a topic",
