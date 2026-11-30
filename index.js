@@ -145,7 +145,7 @@ const commands = {
       const city = args.slice(1).join(" ").trim();
       try {
         const url =
-          "https://wttr.in" +
+          "https://wttr.in/" +
           encodeURIComponent(city) +
           "?format=%l:+%c+%t+(feels+like+%f),+%w+wind,+%h+humidity";
 
