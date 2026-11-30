@@ -67,7 +67,7 @@ const jokes = JSON.parse(jokeData);
 const timezoneData = readFileSync("./assets/timezones.json");
 const timezones = JSON.parse(timezoneData);
 
-const VERSION = "1.8.0";
+const VERSION = "1.9.0";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -134,6 +134,27 @@ const commands = {
     },
     numOfParams: 0,
     isRestricted: true,
+  },
+  rate: {
+    description: "Rates anything out of 10",
+    usage: [
+      `Syntax: ${prefix}rate <something>`,
+      `Example: ${prefix}rate pineapple on pizza`,
+    ],
+    response: (bot, event, args) => {
+      const subject = args.slice(1).join(" ");
+      const key = subject.toLowerCase();
+
+      let hash = 0;
+      for (let i = 0; i < key.length; i++) {
+        hash = key.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      const score = Math.abs(hash % 11); // 0 to 10
+
+      bot.say(event.target, `⭐ I'd give "${subject}" a solid ${score}/10.`);
+    },
+    numOfParams: 1,
+    isRestricted: false,
   },
   karma: {
     description:
