@@ -1,5 +1,14 @@
 require("dotenv").config();
-const { readFileSync } = require("fs");
+const { readFileSync, writeFileSync, existsSync } = require("fs");
+
+const rpsFile = "./assets/rps_scores.json";
+const rpsScores = existsSync(rpsFile)
+  ? JSON.parse(readFileSync(rpsFile, "utf8"))
+  : {};
+
+function saveRpsScores() {
+  writeFileSync(rpsFile, JSON.stringify(rpsScores, null, 2));
+}
 
 const irc = require("irc-framework");
 const { Client, Events, GatewayIntentBits } = require("discord.js");
@@ -9,7 +18,7 @@ const jokes = JSON.parse(jokeData);
 const timezoneData = readFileSync("./assets/timezones.json");
 const timezones = JSON.parse(timezoneData);
 
-const VERSION = "1.6.0";
+const VERSION = "1.7.0";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -76,6 +85,91 @@ const commands = {
     },
     numOfParams: 0,
     isRestricted: true,
+  },
+  rps: {
+    description:
+      "Play Rock, Paper, Scissors against the bot and track your record",
+    usage: [
+      `Syntax: ${prefix}rps <rock|paper|scissors>`,
+      `Example: ${prefix}rps rock`,
+    ],
+    response: (bot, event, args) => {
+      const choices = ["rock", "paper", "scissors"];
+      const userChoice = args[1].toLowerCase();
+
+      if (!choices.includes(userChoice)) {
+        bot.notice(event.nick, "Pick one: rock, paper, or scissors.");
+        return;
+      }
+
+      const network = event.networkName || "Unknown";
+      const player = event.nick.toLowerCase();
+
+      if (!rpsScores[network]) {
+        rpsScores[network] = {};
+      }
+      if (!rpsScores[network][player]) {
+        rpsScores[network][player] = { wins: 0, losses: 0, draws: 0 };
+      }
+
+      const botChoice = choices[Math.floor(Math.random() * choices.length)];
+      let resultText = "";
+
+      if (userChoice === botChoice) {
+        rpsScores[network][player].draws += 1;
+        resultText = "It's a tie!";
+      } else if (
+        (userChoice === "rock" && botChoice === "scissors") ||
+        (userChoice === "paper" && botChoice === "rock") ||
+        (userChoice === "scissors" && botChoice === "paper")
+      ) {
+        rpsScores[network][player].wins += 1;
+        resultText = "You win!";
+      } else {
+        rpsScores[network][player].losses += 1;
+        resultText = "I win!";
+      }
+
+      saveRpsScores();
+
+      const { wins, draws, losses } = rpsScores[network][player];
+      bot.say(
+        event.target,
+        `${event.nick} chose ${userChoice}, I chose ${botChoice}. ${resultText} (Record: ${wins}W - ${draws}D - ${losses}L)`,
+      );
+    },
+    numOfParams: 1,
+    isRestricted: false,
+  },
+  rpsstats: {
+    description:
+      "Check your or another player's Rock, Paper, Scissors record on this network",
+    usage: [
+      `Syntax: ${prefix}rpsstats [user]`,
+      `Example: ${prefix}rpsstats bob`,
+    ],
+    response: (bot, event, args) => {
+      const network = event.networkName || "Unknown";
+      const targetName = args[1] || event.nick;
+      const stats = rpsScores[network]?.[targetName.toLowerCase()];
+
+      if (!stats) {
+        bot.say(
+          event.target,
+          `${targetName} hasn't played any rounds of RPS on ${network} yet.`,
+        );
+        return;
+      }
+
+      const total = stats.wins + stats.draws + stats.losses;
+      const winRate = total > 0 ? Math.round((stats.wins / total) * 100) : 0;
+      bot.say(
+        event.target,
+        `📊 ${targetName}'s RPS Record (${network}): ${stats.wins}W - ${stats.draws}D - ${stats.losses}L (${winRate}% win rate)`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: false,
   },
   flip: {
     description: "Flips a table in frustration",
@@ -819,6 +913,7 @@ function setupBotClient(config) {
   });
 
   bot.on("message", (event) => {
+    event.networkName = config.name;
     if (relays.includes(event.nick)) {
       return;
       // const msgSplit = event.message.split(" ");
