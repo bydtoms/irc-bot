@@ -1229,19 +1229,19 @@ const serverConfigs = [
     },
     autojoinChannels: process.env.LIBERA_AUTOJOIN_CHANNELS.split(", "),
   },
-{
-  name: "IRCnet",
-  host: "open.ircnet.net",
-  port: 6667,
-  ssl: false,
-  nick: process.env.IRCNET_NICK,
-  username: process.env.IRCNET_USERNAME || "bot",
-  gecos: process.env.IRCNET_GECOS || "IRC Bot",
-  autojoinChannels: (process.env.IRCNET_AUTOJOIN_CHANNELS || "")
-    .split(",")
-    .map((c) => c.trim())
-    .filter(Boolean),
-},
+  {
+    name: "IRCnet",
+    host: "open.ircnet.net",
+    port: 6667,
+    ssl: false,
+    nick: process.env.IRCNET_NICK,
+    username: process.env.IRCNET_USERNAME || "bot",
+    gecos: process.env.IRCNET_GECOS || "IRC Bot",
+    autojoinChannels: (process.env.IRCNET_AUTOJOIN_CHANNELS || "")
+      .split(",")
+      .map((c) => c.trim())
+      .filter(Boolean),
+  },
 ];
 
 function setupBotClient(config) {
