@@ -103,7 +103,7 @@ function handleTriviaGuess(bot, event) {
   }
 }
 
-const VERSION = "1.13.0";
+const VERSION = "1.14.0";
 
 let prefix = "+";
 const cooldownTime = 5000;
