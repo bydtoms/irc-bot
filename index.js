@@ -1230,6 +1230,20 @@ const serverConfigs = [
     autojoinChannels: process.env.LIBERA_AUTOJOIN_CHANNELS.split(", "),
   },
   {
+    name: "Ergo",
+    host: "hexirc.duckdns.org",
+    port: 6697,
+    ssl: true,
+    nick: process.env.ERGO_NICK,
+    username: process.env.ERGO_USERNAME,
+    gecos: process.env.ERGO_GECOS,
+    account: {
+      account: process.env.ERGO_ACCOUNT,
+      password: process.env.ERGO_PASSWORD,
+    },
+    autojoinChannels: process.env.ERGO_AUTOJOIN_CHANNELS.split(", "),
+  },
+  {
     name: "IRCnet",
     host: "open.ircnet.net",
     port: 6667,
