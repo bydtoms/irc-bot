@@ -103,7 +103,7 @@ function handleTriviaGuess(bot, event) {
   }
 }
 
-const VERSION = "1.14.0";
+const VERSION = "1.14.1";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -1264,7 +1264,7 @@ function setupBotClient(config) {
   bot.on("registered", () => {
     console.log("Connected successfully!");
 
-    if (config.name === "Libera") {
+    if (config.name === "Libera Chat" || config.name === "Ergo") {
       console.log("Setting bot mode '+B'");
       bot.raw(`mode ${config.nick} +B`);
     }
