@@ -116,7 +116,7 @@ function handleTriviaGuess(bot, event) {
   }
 }
 
-const VERSION = "1.14.2";
+const VERSION = "1.14.3";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -201,27 +201,59 @@ const commands = {
         return;
       }
 
+      const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
       try {
         const host = "opentdb.com";
         const endpoint = "/api.php?amount=1";
-        const res = await fetch(`https://${host}${endpoint}`, {
-          headers: {
-            Accept: "application/json",
-            "User-Agent": "BuddyIRCBot/1.7",
-          },
-        });
-        const data = await res.json();
-        const item = data.results?.at(0);
+        let item = null;
+        let question = "";
+        let type = "";
+
+        const maxAttempts = 5;
+        const retryDelayMs = 1500;
+
+        for (let attempt = 0; attempt < maxAttempts; attempt++) {
+          if (attempt > 0) {
+            await sleep(retryDelayMs);
+          }
+
+          const res = await fetch(`https://${host}${endpoint}`, {
+            headers: {
+              Accept: "application/json",
+              "User-Agent": "BuddyIRCBot/1.7",
+            },
+          });
+          const data = await res.json();
+          const candidate = data.results?.at(0);
+
+          if (!candidate) continue;
+
+          const candidateType = candidate.type;
+          const rawQuestion = decodeHtml(candidate.question);
+          const formattedQuestion =
+            candidateType === "boolean"
+              ? `True or False: ${rawQuestion}`
+              : rawQuestion;
+
+          if (/which of (these|the following)/i.test(formattedQuestion)) {
+            continue; // Pause briefly, then fetch another question
+          }
+
+          item = candidate;
+          type = candidateType;
+          question = formattedQuestion;
+          break;
+        }
 
         if (!item) {
           bot.notice(
             event.nick,
-            "Could not load a trivia question right now.",
+            "Could not find a suitable trivia question right now. Try again shortly.",
           );
           return;
         }
 
-        const question = decodeHtml(item.question);
         const category = decodeHtml(item.category);
         const correctAnswer = decodeHtml(item.correct_answer);
         const normalizedAnswer = normalizeAnswer(correctAnswer);
@@ -247,7 +279,9 @@ const commands = {
         bot.say(event.target, `❓ [${category}] ${question}`);
         bot.say(
           event.target,
-          `💬 Type your answer in chat within 30 seconds!`,
+          type === "boolean"
+            ? `💬 Reply True or False within 30 seconds!`
+            : `💬 Type your answer in chat within 30 seconds!`,
         );
       } catch (err) {
         console.error("Trivia fetch error:", err);
