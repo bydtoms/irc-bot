@@ -81,6 +81,17 @@ function decodeHtml(text) {
     .replace(/&rdquo;/g, '"');
 }
 
+function normalizeAnswer(text) {
+  return decodeHtml(String(text || ""))
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") // strip accents
+    .toLowerCase()
+    .replace(/^(the|a|an)\s+/i, "") // drop leading articles
+    .replace(/[^a-z0-9\s]/g, " ") // replace punctuation with spaces
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function handleTriviaGuess(bot, event) {
   if (relays.includes(event.nick)) return;
 
@@ -89,21 +100,23 @@ function handleTriviaGuess(bot, event) {
   const game = activeTrivia.get(channelKey);
   if (!game) return;
 
-  const guess = event.message.trim().toLowerCase();
-  const isLetterMatch = guess === game.correctLetter.toLowerCase();
-  const isTextMatch = guess === game.correctAnswer.toLowerCase();
+  const guessNorm = normalizeAnswer(event.message);
+  if (!guessNorm) return;
 
-  if (isLetterMatch || isTextMatch) {
+  // Avoid accidentally matching a command like "+trivia"
+  if (event.message.trim().startsWith(prefix)) return;
+
+  if (guessNorm === game.normalizedAnswer) {
     clearTimeout(game.timer);
     activeTrivia.delete(channelKey);
     bot.say(
       event.target,
-      `🎉 ${event.nick} got it! The answer was ${game.correctLetter}) ${game.correctAnswer}`,
+      `🎉 ${event.nick} got it! The answer was: ${game.correctAnswer}`,
     );
   }
 }
 
-const VERSION = "1.14.1";
+const VERSION = "1.14.2";
 
 let prefix = "+";
 const cooldownTime = 5000;
@@ -173,7 +186,7 @@ const commands = {
   },
   trivia: {
     description:
-      "Starts a channel-wide multiple-choice trivia question (30s to answer)",
+      "Starts a channel-wide trivia question—type your answer in chat (30s to answer)",
     usage: [`Syntax: ${prefix}trivia`, `Example: ${prefix}trivia`],
     response: async (bot, event) => {
       const network = event.networkName || "Unknown";
@@ -183,14 +196,14 @@ const commands = {
         const current = activeTrivia.get(channelKey);
         bot.say(
           event.target,
-          `❓ A trivia question is already active: ${current.question} (${current.optionsDisplay})`,
+          `❓ A trivia question is already active: [${current.category}] ${current.question}`,
         );
         return;
       }
 
       try {
         const host = "opentdb.com";
-        const endpoint = "/api.php?amount=1&type=multiple";
+        const endpoint = "/api.php?amount=1";
         const res = await fetch(`https://${host}${endpoint}`, {
           headers: {
             Accept: "application/json",
@@ -211,47 +224,30 @@ const commands = {
         const question = decodeHtml(item.question);
         const category = decodeHtml(item.category);
         const correctAnswer = decodeHtml(item.correct_answer);
-        const allAnswers = item.incorrect_answers
-          .map((ans) => decodeHtml(ans))
-          .concat(correctAnswer);
-
-        // Shuffle the 4 options
-        for (let i = allAnswers.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          const temp = allAnswers.at(i);
-          allAnswers.splice(i, 1, allAnswers.at(j));
-          allAnswers.splice(j, 1, temp);
-        }
-
-        const letters = ["A", "B", "C", "D"];
-        const correctIndex = allAnswers.indexOf(correctAnswer);
-        const correctLetter = letters.at(correctIndex);
-        const optionsDisplay = allAnswers
-          .map((ans, idx) => `${letters.at(idx)}) ${ans}`)
-          .join(" | ");
+        const normalizedAnswer = normalizeAnswer(correctAnswer);
 
         const timer = setTimeout(() => {
           if (activeTrivia.has(channelKey)) {
             activeTrivia.delete(channelKey);
             bot.say(
               event.target,
-              `⏰ Time's up! The correct answer was ${correctLetter}) ${correctAnswer}`,
+              `⏰ Time's up! The answer was: ${correctAnswer}`,
             );
           }
         }, 30000);
 
         activeTrivia.set(channelKey, {
+          category,
           question,
-          optionsDisplay,
-          correctLetter,
           correctAnswer,
+          normalizedAnswer,
           timer,
         });
 
         bot.say(event.target, `❓ [${category}] ${question}`);
         bot.say(
           event.target,
-          `👉 ${optionsDisplay} (Reply A, B, C, or D in 30s!)`,
+          `💬 Type your answer in chat within 30 seconds!`,
         );
       } catch (err) {
         console.error("Trivia fetch error:", err);
