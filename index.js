@@ -1,4 +1,5 @@
 require("dotenv").config();
+const VERSION = "2.0.0";
 const { readFileSync, writeFileSync, existsSync } = require("fs");
 
 const rpsFile = "./assets/rps_scores.json";
@@ -116,8 +117,6 @@ function handleTriviaGuess(bot, event) {
   }
 }
 
-const VERSION = "1.14.3";
-
 let prefix = "+";
 const cooldownTime = 5000;
 
@@ -152,7 +151,8 @@ function checkIrcAuthorised(bot, event, callback) {
   }
 
   bot.whois(event.nick, (info) => {
-    const acct = info && info.account ? String(info.account).toLowerCase() : "";
+    const acct =
+      info && info.account ? String(info.account).toLowerCase() : "";
     callback(Boolean(acct) && authorisedUsers.includes(acct));
   });
 }
@@ -316,7 +316,10 @@ const commands = {
         );
       } catch (err) {
         console.error("Trivia fetch error:", err);
-        bot.notice(event.nick, "Could not reach the trivia service right now.");
+        bot.notice(
+          event.nick,
+          "Could not reach the trivia service right now.",
+        );
       }
     },
     numOfParams: 0,
@@ -1493,10 +1496,14 @@ if (process.env.BUDDY_SERVER_TOKEN) {
     if (cmd) {
       const now = Date.now();
       const userLastUsed = userCooldowns.get(normalisedEvent.nick) || 0;
-      if (!isAuthorised(normalisedEvent) && now - userLastUsed < cooldownTime) {
-        const timeLeft = ((cooldownTime - (now - userLastUsed)) / 1000).toFixed(
-          1,
-        );
+      if (
+        !isAuthorised(normalisedEvent) &&
+        now - userLastUsed < cooldownTime
+      ) {
+        const timeLeft = (
+          (cooldownTime - (now - userLastUsed)) /
+          1000
+        ).toFixed(1);
         adapter.notice(
           normalisedEvent.nick,
           `Please wait ${timeLeft}s before using another command.`,
