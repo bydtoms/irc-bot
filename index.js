@@ -920,23 +920,25 @@ const commands = {
     numOfParams: 2,
     isRestricted: true,
   },
-  reboot: {
-    description: "Reboots the bot",
-    usage: [`Syntax: ${prefix}reboot`, "Example: +reboot"],
-    response: (bot, event, args) => {
-      console.log(
-        `Reboot command triggered by ${event.nick} in ${event.target}`,
-      );
-
-      bot.say(event.target, "Rebooting...");
-
-      setTimeout(() => {
-        process.exit(0); // Exit code 0 tells the process manager to restart it
-      }, 1000);
-    },
-    numOfParams: 0,
-    isRestricted: true,
-  },
+  // reboot: {
+  //   description: "Reboots the bot",
+  //   usage: [`Syntax: ${prefix}reboot`, "Example: +reboot"],
+  //   response: (bot, event, args) => {
+  //     if (event.nick === "anstee") {
+  //       console.log(
+  //         `Reboot command triggered by ${event.nick} in ${event.target}`,
+  //       );
+  //
+  //       bot.say(event.target, "Rebooting...");
+  //
+  //       setTimeout(() => {
+  //         process.exit(0); // Exit code 0 tells the process manager to restart it
+  //       }, 1000);
+  //     }
+  //   },
+  //   numOfParams: 0,
+  //   isRestricted: true,
+  // },
   join: {
     description: "Tell the bot to join a channel",
     usage: [`Syntax: ${prefix}join`, "Example: +join #general"],
