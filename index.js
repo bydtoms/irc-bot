@@ -42,7 +42,7 @@ function handleKarmaMessage(bot, event) {
   const now = Date.now();
   const cooldownKey = `${network}:${event.nick.toLowerCase()}`;
   const lastUsed = karmaCooldowns.get(cooldownKey) || 0;
-  if (!authorisedUsers.includes(event.nick) && now - lastUsed < cooldownTime) {
+  if (!isAuthorised(event) && now - lastUsed < cooldownTime) {
     return; // Silently ignore spam
   }
   karmaCooldowns.set(cooldownKey, now);
@@ -125,7 +125,38 @@ const userCooldowns = new Map();
 let userWarns = { test_user: 1 };
 
 // The variables below should hold an array, empty or otherwise
-const authorisedUsers = process.env.AUTHORISED_USERS.split(", ");
+const authorisedUsers = (process.env.AUTHORISED_USERS || "")
+  .split(",")
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
+
+function isAuthorised(event) {
+  if (event.networkName === "Discord") {
+    return authorisedUsers.includes((event.nick || "").toLowerCase());
+  }
+
+  // Require an authenticated NickServ/SASL account name
+  if (!event.account) return false;
+  return authorisedUsers.includes(String(event.account).toLowerCase());
+}
+
+function checkIrcAuthorised(bot, event, callback) {
+  if (event.account) {
+    return callback(
+      authorisedUsers.includes(String(event.account).toLowerCase()),
+    );
+  }
+
+  if (typeof bot.whois !== "function") {
+    return callback(false);
+  }
+
+  bot.whois(event.nick, (info) => {
+    const acct = info && info.account ? String(info.account).toLowerCase() : "";
+    callback(Boolean(acct) && authorisedUsers.includes(acct));
+  });
+}
+
 const relays = process.env.RELAYS.split(", ");
 
 function getRandomJoke(jokes) {
@@ -146,7 +177,7 @@ const commands = {
     description: "Shows a list of all available commands",
     usage: [`Syntax: ${prefix}commands`, "Example: +commands"],
     response: (bot, event, args) => {
-      const isStaff = authorisedUsers.includes(event.nick);
+      const isStaff = isAuthorised(event);
 
       // Filter commands based on whether they are restricted and user permissions
       const availableCmds = Object.keys(commands).filter((cmdName) => {
@@ -285,10 +316,7 @@ const commands = {
         );
       } catch (err) {
         console.error("Trivia fetch error:", err);
-        bot.notice(
-          event.nick,
-          "Could not reach the trivia service right now.",
-        );
+        bot.notice(event.nick, "Could not reach the trivia service right now.");
       }
     },
     numOfParams: 0,
@@ -404,7 +432,7 @@ const commands = {
       bot.say(event.target, `💥 *BANG!* ${event.nick} wasn't so lucky!`);
 
       // On IRC, kick the user if bot.raw exists and the user isn't staff
-      if (bot.raw && !authorisedUsers.includes(event.nick)) {
+      if (bot.raw && !isAuthorised(event)) {
         bot.raw(
           `KICK ${event.target} ${event.nick} :💥 BANG! Better luck next time.`,
         );
@@ -1354,38 +1382,45 @@ function setupBotClient(config) {
       const now = Date.now();
       const userLastUsed = userCooldowns.get(event.nick) || 0;
 
-      if (
-        !authorisedUsers.includes(event.nick) &&
-        now - userLastUsed < cooldownTime
-      ) {
-        const timeLeft = (
-          (cooldownTime - (now - userLastUsed)) /
-          1000
-        ).toFixed(1);
-        bot.notice(
-          event.nick,
-          `Please wait ${timeLeft}s before using another command.`,
-        );
-        return;
-      }
+      const runCommand = () => {
+        if (!isAuthorised(event) && now - userLastUsed < cooldownTime) {
+          const timeLeft = (
+            (cooldownTime - (now - userLastUsed)) /
+            1000
+          ).toFixed(1);
+          bot.notice(
+            event.nick,
+            `Please wait ${timeLeft}s before using another command.`,
+          );
+          return;
+        }
 
-      if (cmd.isRestricted && !authorisedUsers.includes(event.nick)) {
-        bot.say(
-          event.target,
-          `Sorry ${event.nick}, you don't have permission to use ${prefix}${command}.`,
-        );
-        return;
-      }
+        if (messageAsAString.length < cmd.numOfParams + 1) {
+          bot.notice(
+            event.target,
+            `${event.nick}, you did not provide enough aruments for this command. The ${prefix}${command} requires at least ${cmd.numOfParams} arguments. use ${prefix}help ${command} for more information`,
+          );
+          return;
+        }
 
-      if (messageAsAString.length < cmd.numOfParams + 1) {
-        bot.notice(
-          event.target,
-          `${event.nick}, you did not provide enough aruments for this command. The ${prefix}${command} requires at least ${cmd.numOfParams} arguments. use ${prefix}help ${command} for more information`,
-        );
-        return;
+        userCooldowns.set(event.nick, now);
+        cmd.response(bot, event, messageAsAString);
+      };
+
+      if (cmd.isRestricted) {
+        checkIrcAuthorised(bot, event, (allowed) => {
+          if (!allowed) {
+            bot.say(
+              event.target,
+              `Sorry ${event.nick}, you don't have permission to use ${prefix}${command}.`,
+            );
+            return;
+          }
+          runCommand();
+        });
+      } else {
+        runCommand();
       }
-      userCooldowns.set(event.nick, now);
-      cmd.response(bot, event, messageAsAString);
     } else {
       bot.say(event.target, `Unknown command: ${prefix}${command}`);
     }
@@ -1458,24 +1493,17 @@ if (process.env.BUDDY_SERVER_TOKEN) {
     if (cmd) {
       const now = Date.now();
       const userLastUsed = userCooldowns.get(normalisedEvent.nick) || 0;
-      if (
-        !authorisedUsers.includes(normalisedEvent.nick) &&
-        now - userLastUsed < cooldownTime
-      ) {
-        const timeLeft = (
-          (cooldownTime - (now - userLastUsed)) /
-          1000
-        ).toFixed(1);
+      if (!isAuthorised(normalisedEvent) && now - userLastUsed < cooldownTime) {
+        const timeLeft = ((cooldownTime - (now - userLastUsed)) / 1000).toFixed(
+          1,
+        );
         adapter.notice(
           normalisedEvent.nick,
           `Please wait ${timeLeft}s before using another command.`,
         );
         return;
       }
-      if (
-        cmd.isRestricted &&
-        !authorisedUsers.includes(normalisedEvent.nick)
-      ) {
+      if (cmd.isRestricted && !isAuthorised(normalisedEvent)) {
         adapter.say(
           normalisedEvent.target,
           `Sorry ${normalisedEvent.nick}, you don't have permission to use ${prefix}${command}.`,
