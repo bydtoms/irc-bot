@@ -1315,6 +1315,20 @@ function setupBotClient(config) {
   });
 
   bot.on("message", (event) => {
+    // 1. Ignore messages from the bot itself (echo-message)
+    if (
+      bot.user &&
+      event.nick &&
+      event.nick.toLowerCase() === bot.user.nick.toLowerCase()
+    ) {
+      return;
+    }
+
+    // 2. Ignore bouncer history replays (messages older than ~10 seconds)
+    if (event.time && Date.now() - event.time > 1000) {
+      return;
+    }
+
     event.networkName = config.name;
     if (relays.includes(event.nick)) {
       return;
