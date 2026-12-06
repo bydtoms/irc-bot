@@ -1355,7 +1355,10 @@ function setupBotClient(config) {
       return;
     }
 
-    if (event.nick === "lurk") {
+    if (
+      event.nick === "lurk" &&
+      (event.message === "Yay!" || event.message === "Ouch.")
+    ) {
       bot.say(event.target, `Shut up Lurch`);
       return;
     }
