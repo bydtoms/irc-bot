@@ -1355,11 +1355,16 @@ function setupBotClient(config) {
       return;
     }
 
+    const cleanMessage = event.message
+      .replace(/[\x02\x1F\x16\x0F]|\x03\d{0,2}(?:,\d{0,2})?/g, "")
+      .trim()
+      .toLowerCase();
+
     if (
-      event.nick === "lurk" &&
-      (event.message === "Yay!" || event.message === "Ouch.")
+      event.nick.toLowerCase() === "lurk" &&
+      (cleanMessage === "yay!" || cleanMessage === "ouch.")
     ) {
-      bot.say(event.target, `Shut up Lurch`);
+      bot.say(event.target, "Shut up Lurch");
       return;
     }
 
