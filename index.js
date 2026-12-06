@@ -1355,6 +1355,11 @@ function setupBotClient(config) {
       return;
     }
 
+    if (event.nick === "lurk") {
+      bot.say(event.target, `Shut up Lurch`);
+      return;
+    }
+
     // 2. Ignore bouncer history replays (messages older than ~10 seconds)
     if (event.time && Date.now() - event.time > 1000) {
       return;
