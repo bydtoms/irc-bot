@@ -1,5 +1,5 @@
 require("dotenv").config();
-const VERSION = "2.1.2";
+const VERSION = "3.5.0";
 const { readFileSync, writeFileSync, existsSync } = require("fs");
 
 const rpsFile = "./assets/rps_scores.json";
