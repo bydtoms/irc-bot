@@ -1,0 +1,18 @@
+# Changelog
+
+## [4.0.0] - 2026-12-12
+
+### Added
+
+- Persistent per-channel and per-server custom prefixes stored in `./assets/prefixes.json` and loaded on startup.
+- Allowlist validation restricting custom prefixes to `+`, `=`, `?`, `!`, `.`, and `,` via `validatePrefix` and rejecting extra arguments in `prefix`.
+
+### Changed
+
+- Runtime command parsing and responses resolve the active prefix per channel/server via `activePrefix`.
+- Command usage and help definitions reference `defaultPrefix`, while error and permission messages use `activePrefix`.
+
+### Fixed
+
+- Resolved missing `prefix` variable `ReferenceError`s and ensured trivia/karma handlers run before command prefix evaluation on both IRC and Discord.
+- Fixed the `args.length` typo in `kickban`.

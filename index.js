@@ -1176,6 +1176,21 @@ const commands = {
     numOfParams: 0,
     isRestricted: false,
   },
+  changelog: {
+    description: "Sends the changelog link to the channel",
+    usage: [
+      `Syntax: ${defaultPrefix}changelog`,
+      `Example: ${defaultPrefix}changelog`,
+    ],
+    response: (bot, event, args) => {
+      bot.say(
+        event.target,
+        `Find the changelog at https://anotepad.com/notes/hr9xrnjm. Check the currently running version of this bot with ${defaultPrefix}version`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   rules: {
     description: "Delivers the rules to a user",
     usage: [
