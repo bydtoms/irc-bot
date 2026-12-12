@@ -1,5 +1,5 @@
 require("dotenv").config();
-const VERSION = "3.5.0";
+const VERSION = "4.0.0";
 const { readFileSync, writeFileSync, existsSync } = require("fs");
 
 const rpsFile = "./assets/rps_scores.json";
@@ -103,8 +103,11 @@ function isGod(event) {
 }
 
 function checkIrcGod(bot, event, callback) {
-  checkIrcAccount(bot, event, (_net, acct) => isAccountGod(acct), (allowed, acct) =>
-    callback(allowed, acct),
+  checkIrcAccount(
+    bot,
+    event,
+    (_net, acct) => isAccountGod(acct),
+    (allowed, acct) => callback(allowed, acct),
   );
 }
 
@@ -190,7 +193,8 @@ function handleTriviaGuess(bot, event) {
   if (!guessNorm) return;
 
   // Avoid accidentally matching a command like "+trivia"
-  if (event.message.trim().startsWith(prefix)) return;
+  const activePrefix = getPrefix(event);
+  if (event.message.trim().startsWith(activePrefix)) return;
 
   if (guessNorm === game.normalizedAnswer) {
     clearTimeout(game.timer);
@@ -202,7 +206,57 @@ function handleTriviaGuess(bot, event) {
   }
 }
 
-let prefix = "+";
+const defaultPrefix = "!";
+const prefixesFile = "./assets/prefixes.json";
+const customPrefixes = existsSync(prefixesFile)
+  ? new Map(Object.entries(JSON.parse(readFileSync(prefixesFile, "utf8"))))
+  : new Map();
+
+function savePrefixes() {
+  writeFileSync(
+    prefixesFile,
+    JSON.stringify(Object.fromEntries(customPrefixes), null, 2),
+  );
+}
+
+function getPrefixKey(event) {
+  const net = event.networkName || "Unknown";
+  if (net === "Discord") {
+    return event.guildId
+      ? `discord:${event.guildId}`
+      : `discord:dm:${event.target}`;
+  }
+  // On IRC, event.target is the channel (e.g. "#test") or a user's nick in PMs
+  return `${net}:${String(event.target || "").toLowerCase()}`;
+}
+
+function getPrefix(event) {
+  const key = getPrefixKey(event);
+  return customPrefixes.get(key) || defaultPrefix;
+}
+
+const ALLOWED_PREFIXES = new Set(["+", "=", "!", ".", ",", "?"]);
+
+function validatePrefix(candidate) {
+  if (!ALLOWED_PREFIXES.has(candidate)) {
+    return {
+      valid: false,
+      reason: "Prefix must be one of: +, =, !, ., or ,.",
+    };
+  }
+  return { valid: true, prefix: candidate };
+}
+
+function setPrefix(event, newPrefix) {
+  const key = getPrefixKey(event);
+  if (newPrefix === defaultPrefix) {
+    customPrefixes.delete(key);
+  } else {
+    customPrefixes.set(key, newPrefix);
+  }
+  savePrefixes();
+}
+
 const cooldownTime = 5000;
 
 const userCooldowns = new Map();
@@ -297,7 +351,10 @@ function getTimezones() {
 const commands = {
   cmds: {
     description: "Shows a list of all available commands",
-    usage: [`Syntax: ${prefix}commands`, "Example: +commands"],
+    usage: [
+      `Syntax: ${defaultPrefix}commands`,
+      `Example: ${defaultPrefix}commands`,
+    ],
     response: (bot, event, args) => {
       const sendList = (isStaff) => {
         const availableCmds = Object.keys(commands).filter((cmdName) => {
@@ -310,13 +367,13 @@ const commands = {
 
         availableCmds.sort();
         const commandList = availableCmds
-          .map((cmd) => `${prefix}${cmd}`)
+          .map((cmd) => `${defaultPrefix}${cmd}`)
           .join(", ");
 
         bot.say(event.nick, `Available commands: ${commandList}`);
         bot.say(
           event.nick,
-          `Type ${prefix}help <command> for more info on a specific command.`,
+          `Type ${defaultPrefix}help <command> for more info on a specific command.`,
         );
       };
 
@@ -333,15 +390,15 @@ const commands = {
     description:
       "Add a logged-in user's account to the staff list for this network",
     usage: [
-      `Syntax: ${prefix}staffadd <nick>`,
-      `Example: ${prefix}staffadd alice`,
+      `Syntax: ${defaultPrefix}staffadd <nick>`,
+      `Example: ${defaultPrefix}staffadd alice`,
     ],
     response: (bot, event, args) => {
       const targetNick = String(args[1] || "").trim();
       const net = event.networkName || "Unknown";
 
       if (!targetNick) {
-        bot.say(event.nick, `Syntax: ${prefix}staffadd <nick>`);
+        bot.say(event.nick, `Syntax: ${defaultPrefix}staffadd <nick>`);
         return;
       }
 
@@ -392,15 +449,18 @@ const commands = {
     description:
       "Remove a SASL account or current nick's account from the staff list for this network",
     usage: [
-      `Syntax: ${prefix}staffrm <sasl_account_or_nick>`,
-      `Example: ${prefix}staffrm alice_acct`,
+      `Syntax: ${defaultPrefix}staffrm <sasl_account_or_nick>`,
+      `Example: ${defaultPrefix}staffrm alice_acct`,
     ],
     response: (bot, event, args) => {
       const rawInput = String(args[1] || "").trim();
       const net = event.networkName || "Unknown";
 
       if (!rawInput) {
-        bot.say(event.nick, `Syntax: ${prefix}staffrm <sasl_account_or_nick>`);
+        bot.say(
+          event.nick,
+          `Syntax: ${defaultPrefix}staffrm <sasl_account_or_nick>`,
+        );
         return;
       }
 
@@ -472,7 +532,7 @@ const commands = {
   },
   joke: {
     description: "Tells a joke",
-    usage: [`Syntax: ${prefix}joke`, "Example: +joke"],
+    usage: [`Syntax: ${defaultPrefix}joke`, `Example: ${defaultPrefix}joke`],
     response: (bot, event, args) => {
       const joke = getRandomJoke(jokes);
 
@@ -485,7 +545,10 @@ const commands = {
   trivia: {
     description:
       "Starts a channel-wide trivia question—type your answer in chat (30s to answer)",
-    usage: [`Syntax: ${prefix}trivia`, `Example: ${prefix}trivia`],
+    usage: [
+      `Syntax: ${defaultPrefix}trivia`,
+      `Example: ${defaultPrefix}trivia`,
+    ],
     response: async (bot, event) => {
       const network = event.networkName || "Unknown";
       const channelKey = `${network}:${event.target}`;
@@ -595,8 +658,8 @@ const commands = {
   weather: {
     description: "Shows the current weather for a city",
     usage: [
-      `Syntax: ${prefix}weather <city>`,
-      `Example: ${prefix}weather London`,
+      `Syntax: ${defaultPrefix}weather <city>`,
+      `Example: ${defaultPrefix}weather London`,
     ],
     response: async (bot, event, args) => {
       const city = args.slice(1).join(" ").trim();
@@ -631,8 +694,8 @@ const commands = {
   wiki: {
     description: "Fetches a short Wikipedia summary for a topic",
     usage: [
-      `Syntax: ${prefix}wiki <topic>`,
-      `Example: ${prefix}wiki Alan Turing`,
+      `Syntax: ${defaultPrefix}wiki <topic>`,
+      `Example: ${defaultPrefix}wiki Alan Turing`,
     ],
     response: async (bot, event, args) => {
       const query = args.slice(1).join(" ");
@@ -690,7 +753,10 @@ const commands = {
   roulette: {
     description:
       "Play a game of Russian Roulette (1 in 6 chance of getting kicked on IRC)",
-    usage: [`Syntax: ${prefix}roulette`, `Example: ${prefix}roulette`],
+    usage: [
+      `Syntax: ${defaultPrefix}roulette`,
+      `Example: ${defaultPrefix}roulette`,
+    ],
     response: (bot, event) => {
       const bang = Math.floor(Math.random() * 6) === 0;
 
@@ -714,8 +780,8 @@ const commands = {
   rate: {
     description: "Rates anything out of 10",
     usage: [
-      `Syntax: ${prefix}rate <something>`,
-      `Example: ${prefix}rate pineapple on pizza`,
+      `Syntax: ${defaultPrefix}rate <something>`,
+      `Example: ${defaultPrefix}rate pineapple on pizza`,
     ],
     response: (bot, event, args) => {
       const subject = args.slice(1).join(" ");
@@ -736,8 +802,8 @@ const commands = {
     description:
       "Check the karma score of a user or topic (use word++ to give karma)",
     usage: [
-      `Syntax: ${prefix}karma [target]`,
-      `Example: ${prefix}karma coffee`,
+      `Syntax: ${defaultPrefix}karma [target]`,
+      `Example: ${defaultPrefix}karma coffee`,
     ],
     response: (bot, event, args) => {
       const network = event.networkName || "Unknown";
@@ -761,8 +827,8 @@ const commands = {
     description:
       "Play Rock, Paper, Scissors against the bot and track your record",
     usage: [
-      `Syntax: ${prefix}rps <rock|paper|scissors>`,
-      `Example: ${prefix}rps rock`,
+      `Syntax: ${defaultPrefix}rps <rock|paper|scissors>`,
+      `Example: ${defaultPrefix}rps rock`,
     ],
     response: (bot, event, args) => {
       const choices = ["rock", "paper", "scissors"];
@@ -816,8 +882,8 @@ const commands = {
     description:
       "Check your or another player's Rock, Paper, Scissors record on this network",
     usage: [
-      `Syntax: ${prefix}rpsstats [user]`,
-      `Example: ${prefix}rpsstats bob`,
+      `Syntax: ${defaultPrefix}rpsstats [user]`,
+      `Example: ${defaultPrefix}rpsstats bob`,
     ],
     response: (bot, event, args) => {
       const network = event.networkName || "Unknown";
@@ -845,8 +911,8 @@ const commands = {
   flip: {
     description: "Flips a table in frustration",
     usage: [
-      `Syntax: ${prefix}flip [reason]`,
-      `Example: ${prefix}flip Monday mornings`,
+      `Syntax: ${defaultPrefix}flip [reason]`,
+      `Example: ${defaultPrefix}flip Monday mornings`,
     ],
     response: (bot, event, args) => {
       const reason = args.slice(1).join(" ");
@@ -860,7 +926,10 @@ const commands = {
   },
   unflip: {
     description: "Politely puts the table back",
-    usage: [`Syntax: ${prefix}unflip`, `Example: ${prefix}unflip`],
+    usage: [
+      `Syntax: ${defaultPrefix}unflip`,
+      `Example: ${defaultPrefix}unflip`,
+    ],
     response: (bot, event) => {
       bot.say(event.target, `${event.nick}: ┬─┬ノ( º _ ºノ)`);
     },
@@ -870,8 +939,8 @@ const commands = {
   mock: {
     description: "Repeats text in alternating mocking caps",
     usage: [
-      `Syntax: ${prefix}mock <text>`,
-      `Example: ${prefix}mock I love Mondays`,
+      `Syntax: ${defaultPrefix}mock <text>`,
+      `Example: ${defaultPrefix}mock I love Mondays`,
     ],
     response: (bot, event, args) => {
       const text = args.slice(1).join(" ");
@@ -890,8 +959,8 @@ const commands = {
   "8ball": {
     description: "Ask the Magic 8-Ball a yes/no question",
     usage: [
-      `Syntax: ${prefix}8ball <question>`,
-      `Example: ${prefix}8ball Will it rain today?`,
+      `Syntax: ${defaultPrefix}8ball <question>`,
+      `Example: ${defaultPrefix}8ball Will it rain today?`,
     ],
     response: (bot, event, args) => {
       const answers = [
@@ -915,9 +984,9 @@ const commands = {
   roll: {
     description: "Rolls dice (defaults to 1d6, or accepts NdN format)",
     usage: [
-      `Syntax: ${prefix}roll [NdN]`,
-      `Example 1: ${prefix}roll`,
-      `Example 2: ${prefix}roll 2d20`,
+      `Syntax: ${defaultPrefix}roll [NdN]`,
+      `Example 1: ${defaultPrefix}roll`,
+      `Example 2: ${defaultPrefix}roll 2d20`,
     ],
     response: (bot, event, args) => {
       const input = args[1] ? args[1].toLowerCase() : "1d6";
@@ -926,7 +995,7 @@ const commands = {
       if (!match) {
         bot.notice(
           event.nick,
-          `Invalid format. Use NdN (e.g., ${prefix}roll 2d6).`,
+          `Invalid format. Use NdN (e.g., ${defaultPrefix}roll 2d6).`,
         );
         return;
       }
@@ -960,13 +1029,16 @@ const commands = {
     isRestricted: false,
   },
   time: {
-    description: `Shows the current time in a specified city. Use ${prefix}timezones to see available timezones.`,
-    usage: [`Syntax: ${prefix}time <city>`, "Example: +time london"],
+    description: `Shows the current time in a specified city. Use ${defaultPrefix}timezones to see available timezones.`,
+    usage: [
+      `Syntax: ${defaultPrefix}time <city>`,
+      `Example: ${defaultPrefix}time london`,
+    ],
     response: (bot, event, args) => {
       if (!args[1]) {
         bot.notice(
           event.target,
-          `Syntax: ${prefix}time <city>. Example: +time london`,
+          `Syntax: ${defaultPrefix}time <city>. Example: ${defaultPrefix}time london`,
         );
         return;
       }
@@ -979,7 +1051,7 @@ const commands = {
       if (!timeZone) {
         bot.notice(
           event.target,
-          `Unknown city: "${args[1]}". Try a major global city or use +timezones to see a list of all accepted timezones.`,
+          `Unknown city: "${args[1]}". Try a major global city or use ${defaultPrefix}timezones to see a list of all accepted timezones.`,
         );
         return;
       }
@@ -1007,8 +1079,11 @@ const commands = {
     isRestricted: false,
   },
   timezones: {
-    description: `Show available timezones for ${prefix}time`,
-    usage: [`Syntax: ${prefix}timezones`, `Example: ${prefix}timezones`],
+    description: `Show available timezones for ${defaultPrefix}time`,
+    usage: [
+      `Syntax: ${defaultPrefix}timezones`,
+      `Example: ${defaultPrefix}timezones`,
+    ],
     response: (bot, event, args) => {
       bot.notice(event.nick, getTimezones());
     },
@@ -1017,7 +1092,10 @@ const commands = {
   },
   version: {
     description: "Shows bot version",
-    usage: [`Syntax: ${prefix}version`, `Example: ${prefix}version`],
+    usage: [
+      `Syntax: ${defaultPrefix}version`,
+      `Example: ${defaultPrefix}version`,
+    ],
     response: (bot, event, args) => {
       bot.say(
         event.target,
@@ -1029,7 +1107,10 @@ const commands = {
   },
   uptime: {
     description: "Shows how long the bot has been online",
-    usage: [`Syntax: ${prefix}uptime`, "Example: +uptime"],
+    usage: [
+      `Syntax: ${defaultPrefix}uptime`,
+      `Example: ${defaultPrefix}uptime`,
+    ],
     response: (bot, event, args) => {
       // Get total seconds from Node.js process
       const uptimeSeconds = process.uptime();
@@ -1057,13 +1138,16 @@ const commands = {
   },
   help: {
     description: "This help command",
-    usage: [`Syntax: ${prefix}help <command>`, `Example: +help ping`],
+    usage: [
+      `Syntax: ${defaultPrefix}help <command>`,
+      `Example: ${defaultPrefix}help ping`,
+    ],
     response: (bot, event, args) => {
       const cmd = commands[args[1]];
       if (cmd) {
         bot.notice(
           event.nick,
-          `Description: ${prefix}${args[1]} ${cmd.description}`,
+          `Description: ${defaultPrefix}${args[1]} ${cmd.description}`,
         );
         cmd.usage.forEach((item) => {
           bot.notice(event.nick, item);
@@ -1075,7 +1159,10 @@ const commands = {
   },
   praiseme: {
     description: "Gives you some praise",
-    usage: [`Syntax: ${prefix}praiseme`, "Example: +praise me"],
+    usage: [
+      `Syntax: ${defaultPrefix}praiseme`,
+      `Example: ${defaultPrefix}praise me`,
+    ],
     response: (bot, event, args) => {
       if (event.nick === "anstee") {
         bot.say(event.target, `OMG, ${event.nick} is an incredible person!`);
@@ -1091,7 +1178,10 @@ const commands = {
   },
   rules: {
     description: "Delivers the rules to a user",
-    usage: [`Syntax: ${prefix}rules <user>`, "Example: +rules bob"],
+    usage: [
+      `Syntax: ${defaultPrefix}rules <user>`,
+      `Example: ${defaultPrefix}rules bob`,
+    ],
     response: (bot, event, args) => {
       bot.say(
         event.target,
@@ -1103,7 +1193,7 @@ const commands = {
   },
   staff: {
     description: "Shows the buddy staff list",
-    usage: [`Syntax: ${prefix}staff`, "Example: +staff"],
+    usage: [`Syntax: ${defaultPrefix}staff`, `Example: ${defaultPrefix}staff`],
     response: (bot, event) => {
       bot.say(
         event.target,
@@ -1115,7 +1205,7 @@ const commands = {
   },
   ping: {
     description: 'Responds with "Pong" to check if the bot is responsive',
-    usage: [`Syntax: ${prefix}ping`, "Example: +ping"],
+    usage: [`Syntax: ${defaultPrefix}ping`, `Example: ${defaultPrefix}ping`],
     response: (bot, event) => {
       bot.say(event.target, `Pong`);
     },
@@ -1124,7 +1214,7 @@ const commands = {
   },
   pong: {
     description: 'Responds with "Ping" to check if the bot is responsive',
-    usage: [`Syntax: ${prefix}pong`, "Example: +pong"],
+    usage: [`Syntax: ${defaultPrefix}pong`, `Example: ${defaultPrefix}pong`],
     response: (bot, event) => {
       bot.say(event.target, `Ping`);
     },
@@ -1133,7 +1223,7 @@ const commands = {
   },
   dev: {
     description: "Show who the developer of this bot is",
-    usage: [`Syntax: ${prefix}dev`, `Example ${prefix}dev`],
+    usage: [`Syntax: ${defaultPrefix}dev`, `Example ${defaultPrefix}dev`],
     response: (bot, event) => {
       bot.say(
         event.target,
@@ -1145,7 +1235,7 @@ const commands = {
   },
   rimshot: {
     description: "The drums after a joke. Badum tsch!",
-    usage: [`Syntax: ${prefix}sark`, `Example ${prefix}sark`],
+    usage: [`Syntax: ${defaultPrefix}sark`, `Example ${defaultPrefix}sark`],
     response: (bot, event) => {
       bot.say(event.target, `Badum tsch!`);
     },
@@ -1154,7 +1244,7 @@ const commands = {
   },
   sark: {
     description: "Shows everyone you're being sarcastic",
-    usage: [`Syntax: ${prefix}sark`, `Example ${prefix}sark`],
+    usage: [`Syntax: ${defaultPrefix}sark`, `Example ${defaultPrefix}sark`],
     response: (bot, event) => {
       bot.say(
         event.target,
@@ -1166,7 +1256,7 @@ const commands = {
   },
   greet: {
     description: "Greets the user",
-    usage: [`Syntax: ${prefix}greet`, "Example: +greet"],
+    usage: [`Syntax: ${defaultPrefix}greet`, `Example: ${defaultPrefix}greet`],
     response: (bot, event) => {
       bot.say(event.target, `Hi ${event.nick}!`);
     },
@@ -1176,9 +1266,9 @@ const commands = {
   meow: {
     description: "Meows",
     usage: [
-      `Syntax: ${prefix}meow [user]`,
-      "Example 1: +meow",
-      "Example 2: +meow bob",
+      `Syntax: ${defaultPrefix}meow [user]`,
+      `Example 1: ${defaultPrefix}meow`,
+      `Example 2: ${defaultPrefix}meow bob`,
     ],
     response: (bot, event, args) => {
       bot.say(event.target, `meow =^.^= ${args[1] || ""}`);
@@ -1189,9 +1279,9 @@ const commands = {
   moo: {
     description: "Moos",
     usage: [
-      `Syntax: ${prefix}moo [user]`,
-      "Example 1: +moo",
-      "Example 2: +moo bob",
+      `Syntax: ${defaultPrefix}moo [user]`,
+      `Example 1: ${defaultPrefix}moo`,
+      `Example 2: ${defaultPrefix}moo bob`,
     ],
     response: (bot, event, args) => {
       bot.say(event.target, `moo 3:) ${args[1] || ""}`);
@@ -1203,9 +1293,9 @@ const commands = {
     description:
       'Give something to another user. If no user is provided, "everyone" will be used',
     usage: [
-      `Syntax: ${prefix}give <item> [user]`,
-      "Example 1: +give cookie",
-      "Example 2: +give cookie bob",
+      `Syntax: ${defaultPrefix}give <item> [user]`,
+      `Example 1: ${defaultPrefix}give cookie`,
+      `Example 2: ${defaultPrefix}give cookie bob`,
     ],
     response: (bot, event, args) => {
       bot.say(
@@ -1219,10 +1309,10 @@ const commands = {
   slap: {
     description: "Slap another user, or everone, with something",
     usage: [
-      `Syntax: ${prefix}slap [user] [item]`,
-      "Example 1: +slap",
-      "Example 2: +slap bob",
-      "Example 3: +slap bob closed palm",
+      `Syntax: ${defaultPrefix}slap [user] [item]`,
+      `Example 1: ${defaultPrefix}slap`,
+      `Example 2: ${defaultPrefix}slap bob`,
+      `Example 3: ${defaultPrefix}slap bob closed palm`,
     ],
     response: (bot, event, args) => {
       const items = [
@@ -1250,11 +1340,36 @@ const commands = {
   },
 
   // The commands below should be restricted
+  // plazalog: {
+  //   description: "Send a message via buddy plaza",
+  //   usage: [`Syntax: ${defaultPrefix}plazacmd <command>`, "Example: +plazacmd Hi"],
+  //   response: (bot, event, args) => {
+  //     args.shift();
+  //     const channel = args.shift();
+  //     const message = args.join(" ");
+  //     bot.say("BuddyPlaza", `login BuddyBot BuddyBot2026`);
+  //   },
+  //   numOfParams: 0,
+  //   isRestricted: true,
+  // },
+  // plazacmd: {
+  //   description: "Send a message via buddy plaza",
+  //   usage: [`Syntax: ${defaultPrefix}plazacmd <command>`, "Example: +plazacmd Hi"],
+  //   response: (bot, event, args) => {
+  //     args.shift();
+  //     const channel = args.shift();
+  //     const message = args.join(" ");
+  //     bot.say("BuddyPlaza", `cmd irc_quote privmsg #buddy ${message}`);
+  //     bot.say(event.target, "Message sent");
+  //   },
+  //   numOfParams: 1,
+  //   isRestricted: true,
+  // },
   say: {
     description: "Send a message from the bot in another channel",
     usage: [
-      `Syntax: ${prefix}say <channel> <message>`,
-      "Example: +say #channel Welcome",
+      `Syntax: ${defaultPrefix}say <channel> <message>`,
+      `Example: ${defaultPrefix}say #channel Welcome`,
     ],
     response: (bot, event, args) => {
       args.shift();
@@ -1267,7 +1382,10 @@ const commands = {
   },
   reboot: {
     description: "Reboots the bot",
-    usage: [`Syntax: ${prefix}reboot`, "Example: +reboot"],
+    usage: [
+      `Syntax: ${defaultPrefix}reboot`,
+      `Example: ${defaultPrefix}reboot`,
+    ],
     response: (bot, event, args) => {
       console.log(
         `Reboot command triggered by ${event.nick} in ${event.target}`,
@@ -1285,7 +1403,10 @@ const commands = {
   },
   join: {
     description: "Tell the bot to join a channel",
-    usage: [`Syntax: ${prefix}join`, "Example: +join #general"],
+    usage: [
+      `Syntax: ${defaultPrefix}join`,
+      `Example: ${defaultPrefix}join #general`,
+    ],
     response: (bot, event, args) => {
       bot.join(args[1]);
     },
@@ -1296,8 +1417,8 @@ const commands = {
     description:
       "Tell the bot to leave a channel with an optional leaving message",
     usage: [
-      `Syntax: ${prefix}part [channel] [message]`,
-      "Example: +part #general",
+      `Syntax: ${defaultPrefix}part [channel] [message]`,
+      `Example: ${defaultPrefix}part #general`,
     ],
     response: (bot, event, args) => {
       bot.part(`${args[1] || event.target}, ${args[2] || "beep boop byebye"}`);
@@ -1307,7 +1428,10 @@ const commands = {
   },
   voice: {
     description: "Give a user voice",
-    usage: [`Syntax: ${prefix}voice <user>`, "Example: +voice bob"],
+    usage: [
+      `Syntax: ${defaultPrefix}voice <user>`,
+      `Example: ${defaultPrefix}voice bob`,
+    ],
     response: (bot, event, args) => {
       console.log(
         `Giving voice to ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -1319,7 +1443,10 @@ const commands = {
   },
   devoice: {
     description: "Remove voice from a user",
-    usage: [`Syntax: ${prefix}devoice <user>`, "Example: +devoice bob"],
+    usage: [
+      `Syntax: ${defaultPrefix}devoice <user>`,
+      `Example: ${defaultPrefix}devoice bob`,
+    ],
     response: (bot, event, args) => {
       console.log(
         `Removing voice from ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -1331,7 +1458,10 @@ const commands = {
   },
   op: {
     description: "Give a user operator priviledges",
-    usage: [`Syntax: ${prefix}op <user>`, "Example: +op bob"],
+    usage: [
+      `Syntax: ${defaultPrefix}op <user>`,
+      `Example: ${defaultPrefix}op bob`,
+    ],
     response: (bot, event, args) => {
       console.log(
         `Giving ops to ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -1343,7 +1473,10 @@ const commands = {
   },
   deop: {
     description: "Remove operator priviledges from a user",
-    usage: [`Syntax: ${prefix}deop <user>`, "Example: +deop bob"],
+    usage: [
+      `Syntax: ${defaultPrefix}deop <user>`,
+      `Example: ${defaultPrefix}deop bob`,
+    ],
     response: (bot, event, args) => {
       console.log(
         `Removing ops from ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -1355,7 +1488,10 @@ const commands = {
   },
   hop: {
     description: "Give a user half-operator priviledges",
-    usage: [`Syntax: ${prefix}hop <user>`, "Example: +hop bob"],
+    usage: [
+      `Syntax: ${defaultPrefix}hop <user>`,
+      `Example: ${defaultPrefix}hop bob`,
+    ],
     response: (bot, event, args) => {
       console.log(
         `Giving hops to ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -1367,7 +1503,10 @@ const commands = {
   },
   dehop: {
     description: "Remove half-operator priviledges from a user",
-    usage: [`Syntax: ${prefix}dehop <user>`, "Example: +dehop bob"],
+    usage: [
+      `Syntax: ${defaultPrefix}dehop <user>`,
+      `Example: ${defaultPrefix}dehop bob`,
+    ],
     response: (bot, event, args) => {
       console.log(
         `Removing hops from ${args[1]} in ${event.target}. Command initiator: ${event.nick}`,
@@ -1379,7 +1518,10 @@ const commands = {
   },
   nick: {
     description: "Change the bot's nickname",
-    usage: [`Syntax: ${prefix}nick`, `Example: ${prefix}nick bob`],
+    usage: [
+      `Syntax: ${defaultPrefix}nick`,
+      `Example: ${defaultPrefix}nick bob`,
+    ],
     response: (bot, event, args) => {
       console.log(`Changing nick to ${args[1]}`);
       bot.raw(`NICK ${args[1]}`);
@@ -1390,8 +1532,8 @@ const commands = {
   warn: {
     description: "Give a user a warning.",
     usage: [
-      `Syntax: ${prefix}warn <user> <reason>`,
-      `Example: ${prefix}warn bob Broke rule 1`,
+      `Syntax: ${defaultPrefix}warn <user> <reason>`,
+      `Example: ${defaultPrefix}warn bob Broke rule 1`,
     ],
     response: (bot, event, args) => {
       const targetUser = args[1];
@@ -1429,8 +1571,8 @@ const commands = {
   kick: {
     description: "Kick a user from the channel",
     usage: [
-      `Syntax: ${prefix}kick <user> [reason]`,
-      "Example: +kick bob Spamming",
+      `Syntax: ${defaultPrefix}kick <user> [reason]`,
+      `Example: ${defaultPrefix}kick bob Spamming`,
     ],
     response: (bot, event, args) => {
       const targetUser = args[1];
@@ -1451,7 +1593,10 @@ const commands = {
   inviteon: {
     description:
       "Turn on invite mode for the channel and add exemptions for all current users",
-    usage: [`Syntax: ${prefix}inviteon`, `Example: ${prefix}inviteon`],
+    usage: [
+      `Syntax: ${defaultPrefix}inviteon`,
+      `Example: ${defaultPrefix}inviteon`,
+    ],
     response: (bot, event, args) => {
       const channel = bot.channel(event.target);
       channel.updateUsers(() => {
@@ -1475,7 +1620,10 @@ const commands = {
   },
   ban: {
     description: "Ban a user from the channel",
-    usage: [`Syntax: ${prefix}ban <user>`, "Example: +ban bob"],
+    usage: [
+      `Syntax: ${defaultPrefix}ban <user>`,
+      `Example: ${defaultPrefix}ban bob`,
+    ],
     response: (bot, event, args) => {
       const mask = "!*@*";
       args[1] += mask;
@@ -1489,7 +1637,10 @@ const commands = {
   },
   unban: {
     description: "Unban a user from the channel",
-    usage: [`Syntax: ${prefix}unban <user>`, "Example: +unban bob"],
+    usage: [
+      `Syntax: ${defaultPrefix}unban <user>`,
+      `Example: ${defaultPrefix}unban bob`,
+    ],
     response: (bot, event, args) => {
       const mask = "!*@*";
       args[1] += mask;
@@ -1504,15 +1655,15 @@ const commands = {
   kickban: {
     description: "Ban and kick a user from the channel",
     usage: [
-      `Syntax: ${prefix}kickban <user> [reason]`,
-      "Example: +kickban bob Spamming",
+      `Syntax: ${defaultPrefix}kickban <user> [reason]`,
+      `Example: ${defaultPrefix}kickban bob Spamming`,
     ],
     response: (bot, event, args) => {
       const nickToTarget = args[1];
       const mask = `${nickToTarget}!*@*`;
 
       let reason = "";
-      if (args.ength > 2) {
+      if (args.length > 2) {
         for (let i = 2; i < args.length; i++) {
           reason += `${args[i]} `;
         }
@@ -1533,15 +1684,31 @@ const commands = {
     isRestricted: true,
   },
   prefix: {
-    description: "Change the bot's prefix",
+    description: "Change the bot's prefix for this channel or server",
     usage: [
-      `Syntax: ${prefix}prefix <newPrefix>`,
-      `Example: ${prefix}prefix +`,
+      `Syntax: ${defaultPrefix}prefix <newPrefix>`,
+      `Example: ${defaultPrefix}prefix !`,
     ],
     response: (bot, event, args) => {
-      console.log(`Changing prefix to ${args[1]}`);
-      prefix = args[1];
-      bot.say(event.target, `Prefix changed to ${prefix}`);
+      if (args.length > 2) {
+        bot.say(
+          event.target,
+          "Invalid prefix: Prefix must be one of: +, =, !, ., or ,.",
+        );
+        return;
+      }
+
+      const nextPrefix = String(args[1] || "").trim();
+      const check = validatePrefix(nextPrefix);
+
+      if (!check.valid) {
+        bot.say(event.target, `Invalid prefix: ${check.reason}`);
+        return;
+      }
+
+      setPrefix(event, check.prefix);
+      console.log(`Saved prefix "${check.prefix}" for ${getPrefixKey(event)}`);
+      bot.say(event.target, `Prefix changed to ${check.prefix}`);
     },
     numOfParams: 1,
     isRestricted: true,
@@ -1549,18 +1716,21 @@ const commands = {
   auth: {
     description:
       "List SASL accounts authorised for restricted commands on this network",
-    usage: [`Syntax: ${prefix}auth`, `Example: ${prefix}auth`],
+    usage: [`Syntax: ${defaultPrefix}auth`, `Example: ${defaultPrefix}auth`],
     response: (bot, event) => {
       const net = event.networkName || "Unknown";
       const authUsers = getNetworkStaffList(net).join(", ") || "(none)";
-      bot.say(event.nick, `SASL accounts authorised on ${net}: ${authUsers}`);
+      bot.say(
+        event.target,
+        `SASL accounts authorised on ${net}: ${authUsers}`,
+      );
     },
     numOfParams: 0,
     isRestricted: true,
   },
   // raw: {
   //   description: "Ban a user from the channel",
-  //   usage: [`Syntax: ${prefix}ban <user>`, "Example: +ban bob"],
+  //   usage: [`Syntax: ${defaultPrefix}ban <user>`, "Example: ban bob"],
   //   response: (bot, event, args) => {
   //     const mask = "!*@*";
   //     args[1] += mask;
@@ -1705,10 +1875,14 @@ function setupBotClient(config) {
     handleKarmaMessage(bot, event);
     handleTriviaGuess(bot, event);
 
-    if (!event.message.startsWith(prefix)) return;
+    const activePrefix = getPrefix(event);
+    if (!event.message.startsWith(activePrefix)) return;
 
     const messageAsAString = event.message.split(" ");
-    const command = messageAsAString[0].slice(1).trim().toLowerCase();
+    const command = messageAsAString[0]
+      .slice(activePrefix.length)
+      .trim()
+      .toLowerCase();
 
     const cmd = commands[command];
     if (cmd) {
@@ -1733,7 +1907,7 @@ function setupBotClient(config) {
           if (messageAsAString.length < cmd.numOfParams + 1) {
             bot.notice(
               event.target,
-              `${event.nick}, you did not provide enough arguments for this command. The ${prefix}${command} requires at least ${cmd.numOfParams} arguments. Use ${prefix}help ${command} for more information`,
+              `${event.nick}, you did not provide enough arguments for this command. The ${activePrefix}${command} requires at least ${cmd.numOfParams} arguments. Use ${activePrefix}help ${command} for more information`,
             );
             return;
           }
@@ -1758,7 +1932,7 @@ function setupBotClient(config) {
           if (!allowed) {
             bot.say(
               event.target,
-              `Sorry ${event.nick}, you need admin privileges to use ${prefix}${command}.`,
+              `Sorry ${event.nick}, you need admin privileges to use ${activePrefix}${command}.`,
             );
             return;
           }
@@ -1769,7 +1943,7 @@ function setupBotClient(config) {
           if (!allowed) {
             bot.say(
               event.target,
-              `Sorry ${event.nick}, you don't have permission to use ${prefix}${command}.`,
+              `Sorry ${event.nick}, you don't have permission to use ${activePrefix}${command}.`,
             );
             return;
           }
@@ -1779,16 +1953,18 @@ function setupBotClient(config) {
         runCommand();
       }
     } else {
-      bot.say(event.target, `Unknown command: ${prefix}${command}`);
+      bot.say(event.target, `Unknown command: ${activePrefix}${command}`);
     }
   });
 
   bot.connect();
 }
 
-serverConfigs.forEach((config) => {
-  setupBotClient(config);
-});
+serverConfigs
+  .filter((config) => Boolean(config.nick))
+  .forEach((config) => {
+    setupBotClient(config);
+  });
 
 // Discord
 if (process.env.BUDDY_SERVER_TOKEN) {
@@ -1811,6 +1987,7 @@ if (process.env.BUDDY_SERVER_TOKEN) {
     // Ensure message structure is the same as IRC
     const normalisedEvent = {
       networkName: "Discord",
+      guildId: message.guild?.id || null,
       nick: message.author.username,
       target: message.channel.id,
       message: message.content,
@@ -1841,10 +2018,15 @@ if (process.env.BUDDY_SERVER_TOKEN) {
     handleKarmaMessage(adapter, normalisedEvent);
     handleTriviaGuess(adapter, normalisedEvent);
 
-    if (!normalisedEvent.message.startsWith(prefix)) return;
+    const activePrefix = getPrefix(normalisedEvent);
+    if (!normalisedEvent.message.startsWith(activePrefix)) return;
 
     const messageAsAString = normalisedEvent.message.split(" ");
-    const command = messageAsAString[0].slice(1).trim().toLowerCase();
+    const command = messageAsAString[0]
+      .slice(activePrefix.length)
+      .trim()
+      .toLowerCase();
+
     const cmd = commands[command];
 
     if (cmd) {
@@ -1868,7 +2050,7 @@ if (process.env.BUDDY_SERVER_TOKEN) {
       if (cmd.requiredLevel === "admin" && !isAdmin(normalisedEvent)) {
         adapter.say(
           normalisedEvent.target,
-          `Sorry ${normalisedEvent.nick}, you need admin privileges to use ${prefix}${command}.`,
+          `Sorry ${normalisedEvent.nick}, you need admin privileges to use ${activePrefix}${command}.`,
         );
         return;
       }
@@ -1876,7 +2058,7 @@ if (process.env.BUDDY_SERVER_TOKEN) {
       if (cmd.isRestricted && !isAuthorised(normalisedEvent)) {
         adapter.say(
           normalisedEvent.target,
-          `Sorry ${normalisedEvent.nick}, you don't have permission to use ${prefix}${command}.`,
+          `Sorry ${normalisedEvent.nick}, you don't have permission to use ${activePrefix}${command}.`,
         );
         return;
       }
@@ -1892,7 +2074,7 @@ if (process.env.BUDDY_SERVER_TOKEN) {
     } else {
       adapter.say(
         normalisedEvent.target,
-        `Unknown command: ${prefix}${command}`,
+        `Unknown command: ${activePrefix}${command}`,
       );
     }
   });
