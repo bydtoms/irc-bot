@@ -1173,6 +1173,32 @@ const commands = {
     numOfParams: 0,
     isRestricted: false,
   },
+  meow: {
+    description: "Meows",
+    usage: [
+      `Syntax: ${prefix}meow [user]`,
+      "Example 1: +meow",
+      "Example 2: +meow bob",
+    ],
+    response: (bot, event, args) => {
+      bot.say(event.target, `meow =^.^= ${args[1] || ""}`);
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
+  moo: {
+    description: "Moos",
+    usage: [
+      `Syntax: ${prefix}moo [user]`,
+      "Example 1: +moo",
+      "Example 2: +moo bob",
+    ],
+    response: (bot, event, args) => {
+      bot.say(event.target, `moo 3:) ${args[1] || ""}`);
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   give: {
     description:
       'Give something to another user. If no user is provided, "everyone" will be used',
