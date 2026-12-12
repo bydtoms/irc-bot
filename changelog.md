@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.0.1] - 2026-12-12
+
+### Fixed
+
+- Fixed prefix behaviour.
+
 ## [4.0.0] - 2026-12-12
 
 ### Added

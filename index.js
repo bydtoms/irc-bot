@@ -1,5 +1,5 @@
 require("dotenv").config();
-const VERSION = "4.0.0";
+const VERSION = "4.0.1";
 const { readFileSync, writeFileSync, existsSync } = require("fs");
 
 const rpsFile = "./assets/rps_scores.json";
@@ -206,7 +206,7 @@ function handleTriviaGuess(bot, event) {
   }
 }
 
-const defaultPrefix = "!";
+const defaultPrefix = "+";
 const prefixesFile = "./assets/prefixes.json";
 const customPrefixes = existsSync(prefixesFile)
   ? new Map(Object.entries(JSON.parse(readFileSync(prefixesFile, "utf8"))))
