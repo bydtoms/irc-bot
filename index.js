@@ -60,6 +60,91 @@ function handleKarmaMessage(bot, event) {
   bot.say(event.target, `${target} now has ${currentScore} karma.`);
 }
 
+const staffFile = "./assets/staff.json";
+const defaultStaffData = existsSync(staffFile)
+  ? JSON.parse(readFileSync(staffFile, "utf8"))
+  : {};
+
+// Normalize structure: { [networkName]: { staff: [...], admins: [...] } }
+const networkStaff = {};
+for (const [net, cfg] of Object.entries(defaultStaffData)) {
+  networkStaff[net] = {
+    staff: Array.isArray(cfg?.staff)
+      ? cfg.staff.map((s) => String(s).trim().toLowerCase()).filter(Boolean)
+      : [],
+    admins: Array.isArray(cfg?.admins)
+      ? cfg.admins.map((s) => String(s).trim().toLowerCase()).filter(Boolean)
+      : [],
+  };
+}
+
+function saveStaffData() {
+  writeFileSync(staffFile, JSON.stringify(networkStaff, null, 2));
+}
+
+const envGodUsers = (process.env.GOD_USERS || "")
+  .split(",")
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
+
+function isAccountGod(account) {
+  if (!account) return false;
+  return envGodUsers.includes(String(account).trim().toLowerCase());
+}
+
+function isGod(event) {
+  const net = event.networkName || "Unknown";
+  if (net === "Discord") {
+    const discordId = String(event.account || event.nick || "").toLowerCase();
+    return isAccountGod(discordId);
+  }
+  if (!event.account) return false;
+  return isAccountGod(event.account);
+}
+
+function checkIrcGod(bot, event, callback) {
+  checkIrcAccount(bot, event, (_net, acct) => isAccountGod(acct), (allowed, acct) =>
+    callback(allowed, acct),
+  );
+}
+
+const envAuthorisedUsers = (process.env.AUTHORISED_USERS || "")
+  .split(",")
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
+
+const envAdminUsers = (process.env.ADMIN_USERS || "")
+  .split(",")
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
+
+function ensureNetworkEntry(networkName) {
+  const net = networkName || "Unknown";
+  if (!networkStaff[net]) {
+    networkStaff[net] = { staff: [], admins: [] };
+  }
+  return networkStaff[net];
+}
+
+function getNetworkStaffList(networkName) {
+  const net = networkName || "Unknown";
+  const entry = networkStaff[net] || { staff: [], admins: [] };
+  return Array.from(
+    new Set([
+      ...envAuthorisedUsers,
+      ...envAdminUsers,
+      ...entry.staff,
+      ...entry.admins,
+    ]),
+  );
+}
+
+function getNetworkAdminList(networkName) {
+  const net = networkName || "Unknown";
+  const entry = networkStaff[net] || { staff: [], admins: [] };
+  return Array.from(new Set([...envAdminUsers, ...entry.admins]));
+}
+
 const irc = require("irc-framework");
 const { Client, Events, GatewayIntentBits } = require("discord.js");
 
@@ -124,37 +209,74 @@ const userCooldowns = new Map();
 let userWarns = { test_user: 1 };
 
 // The variables below should hold an array, empty or otherwise
-const authorisedUsers = (process.env.AUTHORISED_USERS || "")
-  .split(",")
-  .map((s) => s.trim().toLowerCase())
-  .filter(Boolean);
-
-function isAuthorised(event) {
-  if (event.networkName === "Discord") {
-    return authorisedUsers.includes((event.nick || "").toLowerCase());
-  }
-
-  // Require an authenticated NickServ/SASL account name
-  if (!event.account) return false;
-  return authorisedUsers.includes(String(event.account).toLowerCase());
+function isAccountStaff(networkName, account) {
+  if (!account) return false;
+  const acct = String(account).trim().toLowerCase();
+  return getNetworkStaffList(networkName).includes(acct);
 }
 
-function checkIrcAuthorised(bot, event, callback) {
+function isAccountAdmin(networkName, account) {
+  if (!account) return false;
+  const acct = String(account).trim().toLowerCase();
+  return getNetworkAdminList(networkName).includes(acct);
+}
+
+// Synchronous check used where `event.account` is already known (or on Discord fallback)
+function isAuthorised(event) {
+  const net = event.networkName || "Unknown";
+  if (net === "Discord") {
+    const discordId = String(event.account || event.nick || "").toLowerCase();
+    return isAccountStaff(net, discordId);
+  }
+  if (!event.account) return false;
+  return isAccountStaff(net, event.account);
+}
+
+function isAdmin(event) {
+  const net = event.networkName || "Unknown";
+  if (net === "Discord") {
+    const discordId = String(event.account || event.nick || "").toLowerCase();
+    return isAccountAdmin(net, discordId);
+  }
+  if (!event.account) return false;
+  return isAccountAdmin(net, event.account);
+}
+
+// Resolves SASL/NickServ account on IRC (via event.account or WHOIS) and checks predicate
+function checkIrcAccount(bot, event, predicate, callback) {
+  const net = event.networkName || "Unknown";
+
   if (event.account) {
     return callback(
-      authorisedUsers.includes(String(event.account).toLowerCase()),
+      predicate(net, event.account),
+      String(event.account).toLowerCase(),
     );
   }
 
   if (typeof bot.whois !== "function") {
-    return callback(false);
+    return callback(false, "");
   }
 
   bot.whois(event.nick, (info) => {
     const acct =
-      info && info.account ? String(info.account).toLowerCase() : "";
-    callback(Boolean(acct) && authorisedUsers.includes(acct));
+      info && info.account ? String(info.account).trim().toLowerCase() : "";
+    if (!acct) {
+      return callback(false, "");
+    }
+    // Cache resolved account onto event so downstream handlers don't repeat WHOIS
+    event.account = acct;
+    callback(predicate(net, acct), acct);
   });
+}
+
+function checkIrcAuthorised(bot, event, callback) {
+  checkIrcAccount(bot, event, isAccountStaff, (allowed) => callback(allowed));
+}
+
+function checkIrcAdmin(bot, event, callback) {
+  checkIrcAccount(bot, event, isAccountAdmin, (allowed, acct) =>
+    callback(allowed, acct),
+  );
 }
 
 const relays = process.env.RELAYS.split(", ");
@@ -177,31 +299,176 @@ const commands = {
     description: "Shows a list of all available commands",
     usage: [`Syntax: ${prefix}commands`, "Example: +commands"],
     response: (bot, event, args) => {
-      const isStaff = isAuthorised(event);
+      const sendList = (isStaff) => {
+        const availableCmds = Object.keys(commands).filter((cmdName) => {
+          const cmd = commands[cmdName];
+          if (cmd.isRestricted && !isStaff) {
+            return false;
+          }
+          return true;
+        });
 
-      // Filter commands based on whether they are restricted and user permissions
-      const availableCmds = Object.keys(commands).filter((cmdName) => {
-        const cmd = commands[cmdName];
-        if (cmd.isRestricted && !isStaff) {
-          return false; // Hide restricted commands from normal users
-        }
-        return true;
-      });
+        availableCmds.sort();
+        const commandList = availableCmds
+          .map((cmd) => `${prefix}${cmd}`)
+          .join(", ");
 
-      // Format them into a comma-separated list with the prefix
-      availableCmds.sort();
-      const commandList = availableCmds
-        .map((cmd) => `${prefix}${cmd}`)
-        .join(", ");
+        bot.say(event.nick, `Available commands: ${commandList}`);
+        bot.say(
+          event.nick,
+          `Type ${prefix}help <command> for more info on a specific command.`,
+        );
+      };
 
-      bot.notice(event.nick, `Available commands: ${commandList}`);
-      bot.notice(
-        event.nick,
-        `Type ${prefix}help <command> for more info on a specific command.`,
-      );
+      if (event.networkName !== "Discord") {
+        checkIrcAuthorised(bot, event, (isStaff) => sendList(isStaff));
+      } else {
+        sendList(isAuthorised(event));
+      }
     },
     numOfParams: 0,
     isRestricted: false,
+  },
+  staffadd: {
+    description:
+      "Add a logged-in user's account to the staff list for this network",
+    usage: [
+      `Syntax: ${prefix}staffadd <nick>`,
+      `Example: ${prefix}staffadd alice`,
+    ],
+    response: (bot, event, args) => {
+      const targetNick = String(args[1] || "").trim();
+      const net = event.networkName || "Unknown";
+
+      if (!targetNick) {
+        bot.say(event.nick, `Syntax: ${prefix}staffadd <nick>`);
+        return;
+      }
+
+      if (net === "Discord" || typeof bot.whois !== "function") {
+        bot.say(event.target, `Account resolution isn't available on ${net}.`);
+        return;
+      }
+
+      bot.whois(targetNick, (info) => {
+        const rawAccount =
+          info && info.account ? String(info.account).trim() : "";
+        const targetAccount = rawAccount.toLowerCase();
+
+        if (!targetAccount || targetAccount === "*" || targetAccount === "0") {
+          bot.say(
+            event.target,
+            `"${targetNick}" is either offline or not logged in to a registered account. Nothing was added.`,
+          );
+          return;
+        }
+
+        if (getNetworkStaffList(net).includes(targetAccount)) {
+          bot.say(
+            event.nick,
+            `Account "${targetAccount}" is already authorised on ${net}.`,
+          );
+          return;
+        }
+
+        const entry = ensureNetworkEntry(net);
+        entry.staff.push(targetAccount);
+        saveStaffData();
+
+        console.log(
+          `Added account "${targetAccount}" (via nick "${targetNick}") to staff on ${net} by ${event.nick}`,
+        );
+        bot.say(
+          event.target,
+          `Added account "${targetAccount}" (for ${targetNick}) to staff on ${net}.`,
+        );
+      });
+    },
+    numOfParams: 1,
+    isRestricted: true,
+    requiredLevel: "admin",
+  },
+  staffrm: {
+    description:
+      "Remove a SASL account or current nick's account from the staff list for this network",
+    usage: [
+      `Syntax: ${prefix}staffrm <sasl_account_or_nick>`,
+      `Example: ${prefix}staffrm alice_acct`,
+    ],
+    response: (bot, event, args) => {
+      const rawInput = String(args[1] || "").trim();
+      const net = event.networkName || "Unknown";
+
+      if (!rawInput) {
+        bot.say(event.nick, `Syntax: ${prefix}staffrm <sasl_account_or_nick>`);
+        return;
+      }
+
+      const removeAccount = (targetAccount) => {
+        if (
+          envAuthorisedUsers.includes(targetAccount) ||
+          envAdminUsers.includes(targetAccount)
+        ) {
+          bot.say(
+            event.nick,
+            `Cannot remove "${targetAccount}" because they are configured via environment variables.`,
+          );
+          return;
+        }
+
+        if (getNetworkAdminList(net).includes(targetAccount)) {
+          bot.say(
+            event.nick,
+            `Cannot remove "${targetAccount}" because they have admin privileges on ${net}.`,
+          );
+          return;
+        }
+
+        const entry = ensureNetworkEntry(net);
+        const idx = entry.staff.indexOf(targetAccount);
+        if (idx === -1) {
+          bot.say(
+            event.nick,
+            `"${targetAccount}" is not in the dynamic staff list for ${net}.`,
+          );
+          return;
+        }
+
+        entry.staff.splice(idx, 1);
+        saveStaffData();
+
+        console.log(
+          `Removed SASL account "${targetAccount}" from staff on ${net} by ${event.nick}`,
+        );
+        bot.say(
+          event.target,
+          `Removed SASL account "${targetAccount}" from staff on ${net}.`,
+        );
+      };
+
+      const lowered = rawInput.toLowerCase();
+      const entry = ensureNetworkEntry(net);
+
+      if (
+        entry.staff.includes(lowered) ||
+        net === "Discord" ||
+        typeof bot.whois !== "function"
+      ) {
+        removeAccount(lowered);
+        return;
+      }
+
+      bot.whois(rawInput, (info) => {
+        const acct =
+          info && info.account && info.account !== "*" && info.account !== "0"
+            ? String(info.account).trim().toLowerCase()
+            : "";
+        removeAccount(acct || lowered);
+      });
+    },
+    numOfParams: 1,
+    isRestricted: true,
+    requiredLevel: "admin",
   },
   joke: {
     description: "Tells a joke",
@@ -835,7 +1102,7 @@ const commands = {
     isRestricted: false,
   },
   staff: {
-    description: "Shows the staff list",
+    description: "Shows the buddy staff list",
     usage: [`Syntax: ${prefix}staff`, "Example: +staff"],
     response: (bot, event) => {
       bot.say(
@@ -1234,15 +1501,13 @@ const commands = {
     isRestricted: true,
   },
   auth: {
-    description: "List of nicks authorised to use restricted commands",
+    description:
+      "List SASL accounts authorised for restricted commands on this network",
     usage: [`Syntax: ${prefix}auth`, `Example: ${prefix}auth`],
-    response: (bot, event, args) => {
-      console.log(`Showing authoried users to ${event.nick}`);
-      const authUsers = authorisedUsers.join(", ");
-      bot.notice(
-        event.nick,
-        `Users authorised to use restricted commands: ${authUsers}`,
-      );
+    response: (bot, event) => {
+      const net = event.networkName || "Unknown";
+      const authUsers = getNetworkStaffList(net).join(", ") || "(none)";
+      bot.say(event.nick, `SASL accounts authorised on ${net}: ${authUsers}`);
     },
     numOfParams: 0,
     isRestricted: true,
@@ -1322,6 +1587,12 @@ const serverConfigs = [
 ];
 
 function setupBotClient(config) {
+  config.capabilities = config.capabilities || [
+    "account-tag",
+    "extended-join",
+    "away-notify",
+  ];
+
   const bot = new irc.Client(config);
 
   bot.on("registered", () => {
@@ -1399,17 +1670,18 @@ function setupBotClient(config) {
       const userLastUsed = userCooldowns.get(event.nick) || 0;
 
       const runCommand = () => {
-        if (!isAuthorised(event) && now - userLastUsed < cooldownTime) {
-          const timeLeft = (
-            (cooldownTime - (now - userLastUsed)) /
-            1000
-          ).toFixed(1);
-          bot.notice(
-            event.nick,
-            `Please wait ${timeLeft}s before using another command.`,
-          );
-          return;
-        }
+        const proceedAfterCooldownCheck = (authorised) => {
+          if (!authorised && now - userLastUsed < cooldownTime) {
+            const timeLeft = (
+              (cooldownTime - (now - userLastUsed)) /
+              1000
+            ).toFixed(1);
+            bot.notice(
+              event.nick,
+              `Please wait ${timeLeft}s before using another command.`,
+            );
+            return;
+          }
 
         if (messageAsAString.length < cmd.numOfParams + 1) {
           bot.notice(
@@ -1419,11 +1691,33 @@ function setupBotClient(config) {
           return;
         }
 
-        userCooldowns.set(event.nick, now);
-        cmd.response(bot, event, messageAsAString);
+          userCooldowns.set(cooldownKey, now);
+          cmd.response(bot, event, messageAsAString);
+        };
+
+        if (isAuthorised(event)) {
+          proceedAfterCooldownCheck(true);
+        } else if (event.networkName !== "Discord") {
+          checkIrcAuthorised(bot, event, (allowed) => {
+            proceedAfterCooldownCheck(allowed);
+          });
+        } else {
+          proceedAfterCooldownCheck(false);
+        }
       };
 
-      if (cmd.isRestricted) {
+      if (cmd.requiredLevel === "admin") {
+        checkIrcAdmin(bot, event, (allowed) => {
+          if (!allowed) {
+            bot.say(
+              event.target,
+              `Sorry ${event.nick}, you need admin privileges to use ${prefix}${command}.`,
+            );
+            return;
+          }
+          runCommand();
+        });
+      } else if (cmd.isRestricted) {
         checkIrcAuthorised(bot, event, (allowed) => {
           if (!allowed) {
             bot.say(
@@ -1523,6 +1817,15 @@ if (process.env.BUDDY_SERVER_TOKEN) {
         );
         return;
       }
+
+      if (cmd.requiredLevel === "admin" && !isAdmin(normalisedEvent)) {
+        adapter.say(
+          normalisedEvent.target,
+          `Sorry ${normalisedEvent.nick}, you need admin privileges to use ${prefix}${command}.`,
+        );
+        return;
+      }
+
       if (cmd.isRestricted && !isAuthorised(normalisedEvent)) {
         adapter.say(
           normalisedEvent.target,
