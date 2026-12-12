@@ -1729,13 +1729,13 @@ function setupBotClient(config) {
             return;
           }
 
-        if (messageAsAString.length < cmd.numOfParams + 1) {
-          bot.notice(
-            event.target,
-            `${event.nick}, you did not provide enough aruments for this command. The ${prefix}${command} requires at least ${cmd.numOfParams} arguments. use ${prefix}help ${command} for more information`,
-          );
-          return;
-        }
+          if (messageAsAString.length < cmd.numOfParams + 1) {
+            bot.notice(
+              event.target,
+              `${event.nick}, you did not provide enough arguments for this command. The ${prefix}${command} requires at least ${cmd.numOfParams} arguments. Use ${prefix}help ${command} for more information`,
+            );
+            return;
+          }
 
           userCooldowns.set(cooldownKey, now);
           cmd.response(bot, event, messageAsAString);
