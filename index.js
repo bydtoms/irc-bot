@@ -1713,7 +1713,8 @@ function setupBotClient(config) {
     const cmd = commands[command];
     if (cmd) {
       const now = Date.now();
-      const userLastUsed = userCooldowns.get(event.nick) || 0;
+      const cooldownKey = `${event.networkName || "Unknown"}:${(event.account || event.nick).toLowerCase()}`;
+      const userLastUsed = userCooldowns.get(cooldownKey) || 0;
 
       const runCommand = () => {
         const proceedAfterCooldownCheck = (authorised) => {
