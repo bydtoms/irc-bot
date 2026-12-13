@@ -3,3 +3,6 @@ node_modules/
 todo.txt
 .env.prod
 assets/prefixes.json
+assets/karma.json
+assets/rps_scores.json
+assets/staff.json
