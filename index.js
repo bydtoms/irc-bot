@@ -257,7 +257,7 @@ function setPrefix(event, newPrefix) {
   savePrefixes();
 }
 
-const cooldownTime = 5000;
+const cooldownTime = 10000;
 
 const userCooldowns = new Map();
 let userWarns = { test_user: 1 };
