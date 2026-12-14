@@ -1291,6 +1291,18 @@ const commands = {
     numOfParams: 0,
     isRestricted: false,
   },
+  bite: {
+    description: "Bites another user",
+    usage: [
+      `Syntax: ${defaultPrefix}bite [user]`,
+      `Exampl1 1: ${defaultPrefix}bite bob`,
+    ],
+    response: (bot, event, args) => {
+      bot.say(event.target, `${event.nick} bit ${args[1]}`);
+    },
+    numOfParams: 1,
+    isRestricted: false,
+  },
   moo: {
     description: "Moos",
     usage: [

@@ -5,6 +5,7 @@
 ### Added
 
 - `timezones` now includes `kualalumpur`, `kl` and `malaysia` aliases.
+- `bite` command. You can now bite another user.
 
 ### Fixed
 
