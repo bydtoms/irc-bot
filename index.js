@@ -800,7 +800,7 @@ const commands = {
   },
   karma: {
     description:
-      "Check the karma score of a user or topic (use word++ to give karma)",
+      "Check the karma score of a user or topic. To give karma to a user (or any word really), use word++ to give karma.",
     usage: [
       `Syntax: ${defaultPrefix}karma [target]`,
       `Example: ${defaultPrefix}karma coffee`,

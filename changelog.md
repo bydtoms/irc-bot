@@ -7,6 +7,10 @@
 - `timezones` now includes `kualalumpur`, `kl` and `malaysia` aliases.
 - `bite` command. You can now bite another user.
 
+### Changed
+
+- The description for `karma` should now be more clear about how to give karma. `coffee++` for instance.
+
 ### Fixed
 
 - The `slap` command now correctly processes all words after the user.
