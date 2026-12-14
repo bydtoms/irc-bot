@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `timezones` now includes `kualalumpur`, `kl` and `malaysia` aliases.
+
 ### Fixed
 
 - The `slap` command now correctly processes all words after the user.
