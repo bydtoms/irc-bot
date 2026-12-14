@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- The `slap` command now correctly processes all words after the user.
+
 ## [4.0.1] - 2026-12-12
 
 ### Fixed

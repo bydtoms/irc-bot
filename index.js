@@ -1327,27 +1327,26 @@ const commands = {
       `Syntax: ${defaultPrefix}slap [user] [item]`,
       `Example 1: ${defaultPrefix}slap`,
       `Example 2: ${defaultPrefix}slap bob`,
-      `Example 3: ${defaultPrefix}slap bob closed palm`,
+      `Example 3: ${defaultPrefix}slap bob a closed palm`,
+      `Example 4: ${defaultPrefix}slap bob the liberty bell`,
     ],
     response: (bot, event, args) => {
       const items = [
-        "wet fish",
-        "large wrap",
-        "stinky sock",
+        "a wet fish",
+        "a large wrap",
+        "a stinky sock",
         "a life sized cut-out of Danny DeVito",
+        "the business end of a bat",
       ];
 
-      if (args.length > 3) {
-        let itemArg = "";
-        for (let i = 3; i < args.length; i++) {
-          itemArg += ` ${args[i]}`;
-        }
-        args[2] = itemArg;
+      if (args.length > 2) {
+        const msgArr = args.slice(2);
+        args[2] = msgArr.join(" ");
       }
 
       bot.say(
         event.target,
-        `${event.nick} slapped ${args[1] || "everyone"} with a ${args[2] || items[Math.floor(Math.random() * items.length)]}`,
+        `${event.nick} slapped ${args[1] || "everyone"} with ${args[2] || items[Math.floor(Math.random() * items.length)]}`,
       );
     },
     numOfParams: 0,
