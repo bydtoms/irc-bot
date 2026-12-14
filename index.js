@@ -981,6 +981,23 @@ const commands = {
     numOfParams: 1,
     isRestricted: false,
   },
+  coinflip: {
+    description: "Flips a coin",
+    usage: [
+      `Syntax: ${defaultPrefix}coinflip`,
+      `Example 1: ${defaultPrefix}coinflip`,
+    ],
+    response: (bot, event, args) => {
+      const toss = Math.random() < 0.5 ? "Heads" : "Tails";
+
+      bot.say(
+        event.target,
+        `🪙 ${event.nick} tossed a coin through the air... It landed on ${toss}!`,
+      );
+    },
+    numOfParams: 0,
+    isRestricted: false,
+  },
   roll: {
     description: "Rolls dice (defaults to 1d6, or accepts NdN format)",
     usage: [

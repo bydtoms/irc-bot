@@ -6,6 +6,7 @@
 
 - `timezones` now includes `kualalumpur`, `kl` and `malaysia` aliases.
 - `bite` command. You can now bite another user.
+- `coinflip` flips a coin and gives heads or tails.
 
 ### Changed
 
