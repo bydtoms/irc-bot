@@ -1794,6 +1794,7 @@ const serverConfigs = [
     port: 6697,
     ssl: true,
     nick: process.env.EDGY_NICK,
+    backupNick: process.env.EDGY_BACKUP_NICK,
     username: process.env.EDGY_USERNAME,
     gecos: process.env.EDGY_GECOS,
     account: {
@@ -1808,6 +1809,7 @@ const serverConfigs = [
     port: 6697,
     ssl: true,
     nick: process.env.LIBERA_NICK,
+    backupNick: process.env.LIBERA_BACKUP_NICK,
     username: process.env.LIBERA_USERNAME,
     gecos: process.env.LIBERA_GECOS,
     account: {
@@ -1822,6 +1824,7 @@ const serverConfigs = [
     port: 6697,
     ssl: true,
     nick: process.env.ERGO_NICK,
+    backupNick: process.env.ERGO_BACKUP_NICK,
     username: process.env.ERGO_USERNAME,
     gecos: process.env.ERGO_GECOS,
     account: {
@@ -1836,6 +1839,7 @@ const serverConfigs = [
     port: 6667,
     ssl: false,
     nick: process.env.IRCNET_NICK,
+    backupNick: process.env.IRCNET_BACKUP_NICK,
     username: process.env.IRCNET_USERNAME || "bot",
     gecos: process.env.IRCNET_GECOS || "IRC Bot",
     autojoinChannels: (process.env.IRCNET_AUTOJOIN_CHANNELS || "")
@@ -1857,9 +1861,12 @@ function setupBotClient(config) {
   bot.on("registered", () => {
     console.log("Connected successfully!");
 
+    const activeNick = (bot.user && bot.user.nick) || config.nick;
+    console.log(`Connected successfully as ${activeNick}!`);
+
     if (config.name === "Libera Chat" || config.name === "Ergo") {
-      console.log("Setting bot mode '+B'");
-      bot.raw(`mode ${config.nick} +B`);
+      console.log(`Setting bot mode '+B' on ${activeNick}`);
+      bot.raw(`mode ${activeNick} +B`);
     }
 
     console.log("Waiting...");
@@ -1998,6 +2005,13 @@ function setupBotClient(config) {
     } else {
       bot.say(event.target, `Unknown command: ${activePrefix}${command}`);
     }
+  });
+
+  bot.on("nick in use", (event) => {
+    console.log(
+      `[${config.name}] Nick "${event.nick}" in use; trying "${config.backupNick}"...`,
+    );
+    bot.changeNick(config.backupNick);
   });
 
   bot.connect();

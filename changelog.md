@@ -7,6 +7,7 @@
 - `timezones` now includes `kualalumpur`, `kl` and `malaysia` aliases.
 - `bite` command. You can now bite another user.
 - `coinflip` flips a coin and gives heads or tails.
+- If the nick defined in the env file is in use it will fall back to the backup nick set in the same file.
 
 ### Changed
 
