@@ -261,11 +261,31 @@ const cooldownTime = 10000;
 
 const userCooldowns = new Map();
 const warnsFile = "./assets/warns.json";
+const WARN_TTL_MS = 24 * 60 * 60 * 1000;
+
+function pruneWarns(data) {
+  const cutoff = Date.now() - WARN_TTL_MS;
+  const cleaned = {};
+
+  for (const [user, timestamps] of Object.entries(data || {})) {
+    if (!Array.isArray(timestamps)) continue;
+    const active = timestamps.filter(
+      (ts) => typeof ts === "number" && ts > cutoff,
+    );
+    if (active.length > 0) {
+      cleaned[user] = active;
+    }
+  }
+
+  return cleaned;
+}
+
 let userWarns = existsSync(warnsFile)
-  ? JSON.parse(readFileSync(warnsFile, "utf8"))
+  ? pruneWarns(JSON.parse(readFileSync(warnsFile, "utf8")))
   : {};
 
 function saveWarns() {
+  userWarns = pruneWarns(userWarns);
   writeFileSync(warnsFile, JSON.stringify(userWarns, null, 2));
 }
 
@@ -1580,25 +1600,30 @@ const commands = {
     isRestricted: true,
   },
   warn: {
-    description: "Give a user a warning.",
+    description: "Give a user a warning. Expires after 24hrs",
     usage: [
       `Syntax: ${defaultPrefix}warn <user> <reason>`,
       `Example: ${defaultPrefix}warn bob Broke rule 1`,
     ],
     response: (bot, event, args) => {
-      const targetUser = args[1];
+      const targetUser = String(args[1] || "")
+        .trim()
+        .toLowerCase();
       let reason = "";
       if (args.length > 2) {
         for (let i = 2; i < args.length; i++) {
           reason += `${args[i]} `;
         }
       }
-      if (userWarns[targetUser]) {
-        userWarns[targetUser] += 1;
-      } else {
-        userWarns[targetUser] = 1;
+
+      userWarns = pruneWarns(userWarns);
+      if (!userWarns[targetUser]) {
+        userWarns[targetUser] = [];
       }
+      userWarns[targetUser].push(Date.now());
       saveWarns();
+
+      const warnCount = userWarns[targetUser].length;
       console.log(userWarns);
       console.log(
         `Warning ${targetUser} from ${event.target}. Reason: ${reason}. Initiator: ${event.nick}`,
@@ -1609,9 +1634,9 @@ const commands = {
       );
       bot.say(
         event.target,
-        `${args[1]}, You currently have ${userWarns[targetUser]} warnings. Further warnings may result in a ban.`,
+        `${args[1]}, You currently have ${warnCount} warnings. Further warnings may result in a ban.`,
       );
-      if (userWarns[targetUser] > 2) {
+      if (warnCount > 2) {
         bot.raw(`KICK ${event.target} ${targetUser} :Too many warnings`);
         bot.mode(event.target, "+b", targetUser);
       }

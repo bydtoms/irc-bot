@@ -4,7 +4,7 @@
 
 ### Added
 
-- Warnings survive reboots
+- Warnings survive reboots and each warning expires after 24hrs
 
 ### Fixed
 
