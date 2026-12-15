@@ -11,7 +11,7 @@
 
 ### Changed
 
-- The description for `karma` should now be more clear about how to give karma. `coffee++` for instance.
+- The description for `karma` has been clarified with a clearer example.
 
 ### Fixed
 
