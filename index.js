@@ -289,6 +289,13 @@ function saveWarns() {
   writeFileSync(warnsFile, JSON.stringify(userWarns, null, 2));
 }
 
+setInterval(
+  () => {
+    saveWarns();
+  },
+  60 * 60 * 1000,
+);
+
 // The variables below should hold an array, empty or otherwise
 function isAccountStaff(networkName, account) {
   if (!account) return false;
