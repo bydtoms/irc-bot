@@ -1,6 +1,12 @@
 # Changelog
 
-## [4.1.0]
+## [Unreleased]
+
+### Added
+
+- Warnings survive reboots
+
+## [4.1.0] - 2026-12-15
 
 ### Added
 

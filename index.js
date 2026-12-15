@@ -260,7 +260,14 @@ function setPrefix(event, newPrefix) {
 const cooldownTime = 10000;
 
 const userCooldowns = new Map();
-let userWarns = { test_user: 1 };
+const warnsFile = "./assets/warns.json";
+let userWarns = existsSync(warnsFile)
+  ? JSON.parse(readFileSync(warnsFile, "utf8"))
+  : {};
+
+function saveWarns() {
+  writeFileSync(warnsFile, JSON.stringify(userWarns, null, 2));
+}
 
 // The variables below should hold an array, empty or otherwise
 function isAccountStaff(networkName, account) {
@@ -1591,6 +1598,7 @@ const commands = {
       } else {
         userWarns[targetUser] = 1;
       }
+      saveWarns();
       console.log(userWarns);
       console.log(
         `Warning ${targetUser} from ${event.target}. Reason: ${reason}. Initiator: ${event.nick}`,
