@@ -1,5 +1,5 @@
 require("dotenv").config();
-const VERSION = "4.0.1";
+const VERSION = "4.1.0";
 const { readFileSync, writeFileSync, existsSync } = require("fs");
 
 const rpsFile = "./assets/rps_scores.json";
@@ -257,7 +257,7 @@ function setPrefix(event, newPrefix) {
   savePrefixes();
 }
 
-const cooldownTime = 5000;
+const cooldownTime = 10000;
 
 const userCooldowns = new Map();
 let userWarns = { test_user: 1 };
@@ -800,7 +800,7 @@ const commands = {
   },
   karma: {
     description:
-      "Check the karma score of a user or topic (use word++ to give karma)",
+      "Check the karma score of a user or topic. To give karma to a user (or any word really), use word++ to give karma. For example 'coffee++'",
     usage: [
       `Syntax: ${defaultPrefix}karma [target]`,
       `Example: ${defaultPrefix}karma coffee`,
@@ -979,6 +979,23 @@ const commands = {
       bot.say(event.target, `🎱 ${event.nick}: ${reply}`);
     },
     numOfParams: 1,
+    isRestricted: false,
+  },
+  coinflip: {
+    description: "Flips a coin",
+    usage: [
+      `Syntax: ${defaultPrefix}coinflip`,
+      `Example 1: ${defaultPrefix}coinflip`,
+    ],
+    response: (bot, event, args) => {
+      const toss = Math.random() < 0.5 ? "Heads" : "Tails";
+
+      bot.say(
+        event.target,
+        `🪙 ${event.nick} tossed a coin through the air... It landed on ${toss}!`,
+      );
+    },
+    numOfParams: 0,
     isRestricted: false,
   },
   roll: {
@@ -1291,6 +1308,18 @@ const commands = {
     numOfParams: 0,
     isRestricted: false,
   },
+  bite: {
+    description: "Bites another user",
+    usage: [
+      `Syntax: ${defaultPrefix}bite [user]`,
+      `Exampl1 1: ${defaultPrefix}bite bob`,
+    ],
+    response: (bot, event, args) => {
+      bot.say(event.target, `${event.nick} bit ${args[1]}`);
+    },
+    numOfParams: 1,
+    isRestricted: false,
+  },
   moo: {
     description: "Moos",
     usage: [
@@ -1327,27 +1356,26 @@ const commands = {
       `Syntax: ${defaultPrefix}slap [user] [item]`,
       `Example 1: ${defaultPrefix}slap`,
       `Example 2: ${defaultPrefix}slap bob`,
-      `Example 3: ${defaultPrefix}slap bob closed palm`,
+      `Example 3: ${defaultPrefix}slap bob a closed palm`,
+      `Example 4: ${defaultPrefix}slap bob the liberty bell`,
     ],
     response: (bot, event, args) => {
       const items = [
-        "wet fish",
-        "large wrap",
-        "stinky sock",
+        "a wet fish",
+        "a large wrap",
+        "a stinky sock",
         "a life sized cut-out of Danny DeVito",
+        "the business end of a bat",
       ];
 
-      if (args.length > 3) {
-        let itemArg = "";
-        for (let i = 3; i < args.length; i++) {
-          itemArg += ` ${args[i]}`;
-        }
-        args[2] = itemArg;
+      if (args.length > 2) {
+        const msgArr = args.slice(2);
+        args[2] = msgArr.join(" ");
       }
 
       bot.say(
         event.target,
-        `${event.nick} slapped ${args[1] || "everyone"} with a ${args[2] || items[Math.floor(Math.random() * items.length)]}`,
+        `${event.nick} slapped ${args[1] || "everyone"} with ${args[2] || items[Math.floor(Math.random() * items.length)]}`,
       );
     },
     numOfParams: 0,
@@ -1766,6 +1794,7 @@ const serverConfigs = [
     port: 6697,
     ssl: true,
     nick: process.env.EDGY_NICK,
+    backupNick: process.env.EDGY_BACKUP_NICK,
     username: process.env.EDGY_USERNAME,
     gecos: process.env.EDGY_GECOS,
     account: {
@@ -1780,6 +1809,7 @@ const serverConfigs = [
     port: 6697,
     ssl: true,
     nick: process.env.LIBERA_NICK,
+    backupNick: process.env.LIBERA_BACKUP_NICK,
     username: process.env.LIBERA_USERNAME,
     gecos: process.env.LIBERA_GECOS,
     account: {
@@ -1794,6 +1824,7 @@ const serverConfigs = [
     port: 6697,
     ssl: true,
     nick: process.env.ERGO_NICK,
+    backupNick: process.env.ERGO_BACKUP_NICK,
     username: process.env.ERGO_USERNAME,
     gecos: process.env.ERGO_GECOS,
     account: {
@@ -1808,6 +1839,7 @@ const serverConfigs = [
     port: 6667,
     ssl: false,
     nick: process.env.IRCNET_NICK,
+    backupNick: process.env.IRCNET_BACKUP_NICK,
     username: process.env.IRCNET_USERNAME || "bot",
     gecos: process.env.IRCNET_GECOS || "IRC Bot",
     autojoinChannels: (process.env.IRCNET_AUTOJOIN_CHANNELS || "")
@@ -1829,9 +1861,12 @@ function setupBotClient(config) {
   bot.on("registered", () => {
     console.log("Connected successfully!");
 
+    const activeNick = (bot.user && bot.user.nick) || config.nick;
+    console.log(`Connected successfully as ${activeNick}!`);
+
     if (config.name === "Libera Chat" || config.name === "Ergo") {
-      console.log("Setting bot mode '+B'");
-      bot.raw(`mode ${config.nick} +B`);
+      console.log(`Setting bot mode '+B' on ${activeNick}`);
+      bot.raw(`mode ${activeNick} +B`);
     }
 
     console.log("Waiting...");
@@ -1970,6 +2005,13 @@ function setupBotClient(config) {
     } else {
       bot.say(event.target, `Unknown command: ${activePrefix}${command}`);
     }
+  });
+
+  bot.on("nick in use", (event) => {
+    console.log(
+      `[${config.name}] Nick "${event.nick}" in use; trying "${config.backupNick}"...`,
+    );
+    bot.changeNick(config.backupNick);
   });
 
   bot.connect();
