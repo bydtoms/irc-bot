@@ -262,6 +262,26 @@ const cooldownTime = 10000;
 const userCooldowns = new Map();
 const warnsFile = "./assets/warns.json";
 const WARN_TTL_MS = 24 * 60 * 60 * 1000;
+const WARN_BAN_TTL_MS = 24 * 60 * 60 * 1000;
+
+function formatDuration(ms) {
+  const totalSeconds = Math.max(1, Math.round(ms / 1000));
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const parts = [];
+  if (days > 0) parts.push(`${days} ${days === 1 ? "day" : "days"}`);
+  if (hours > 0) parts.push(`${hours} ${hours === 1 ? "hour" : "hours"}`);
+  if (minutes > 0)
+    parts.push(`${minutes} ${minutes === 1 ? "minute" : "minutes"}`);
+  if (seconds > 0 && parts.length === 0) {
+    parts.push(`${seconds} ${seconds === 1 ? "second" : "seconds"}`);
+  }
+
+  return parts.join(", ");
+}
 
 function pruneWarns(data) {
   const cutoff = Date.now() - WARN_TTL_MS;
@@ -295,6 +315,81 @@ setInterval(
   },
   60 * 60 * 1000,
 );
+
+const ircClients = new Map();
+const warnBansFile = "./assets/warn_bans.json";
+
+let warnBans = existsSync(warnBansFile)
+  ? JSON.parse(readFileSync(warnBansFile, "utf8"))
+  : [];
+
+function saveWarnBans() {
+  writeFileSync(warnBansFile, JSON.stringify(warnBans, null, 2));
+}
+
+function recordWarningBan(network, channel, targetUser, banTarget) {
+  if (!channel || !String(channel).startsWith("#")) return;
+
+  const now = Date.now();
+  // Avoid duplicate active entries for the same network/channel/mask
+  const existingIdx = warnBans.findIndex(
+    (b) =>
+      b.network === network &&
+      b.channel.toLowerCase() === channel.toLowerCase() &&
+      b.banTarget.toLowerCase() === banTarget.toLowerCase(),
+  );
+
+  const entry = {
+    network,
+    channel,
+    user: targetUser,
+    banTarget,
+    createdAt: now,
+    expiresAt: now + WARN_BAN_TTL_MS,
+  };
+
+  if (existingIdx !== -1) {
+    warnBans[existingIdx] = entry;
+  } else {
+    warnBans.push(entry);
+  }
+  saveWarnBans();
+}
+
+function processExpiredWarningBans() {
+  if (!Array.isArray(warnBans) || warnBans.length === 0) return;
+
+  const now = Date.now();
+  const remaining = [];
+  let changed = false;
+
+  for (const ban of warnBans) {
+    if (now < ban.expiresAt) {
+      remaining.push(ban);
+      continue;
+    }
+
+    const bot = ircClients.get(ban.network);
+    if (bot && typeof bot.mode === "function") {
+      console.log(
+        `[${ban.network}] Warning ban expired for ${ban.user} in ${ban.channel}; removing ${ban.banTarget}`,
+      );
+      bot.mode(ban.channel, "-b", ban.banTarget);
+      changed = true;
+    } else {
+      // Keep it queued if that IRC client isn't connected yet
+      remaining.push(ban);
+    }
+  }
+
+  if (changed || remaining.length !== warnBans.length) {
+    warnBans = remaining;
+    saveWarnBans();
+  }
+}
+
+// Check every minute for expired warning bans
+setInterval(processExpiredWarningBans, 60 * 1000);
 
 // The variables below should hold an array, empty or otherwise
 function isAccountStaff(networkName, account) {
@@ -1644,8 +1739,14 @@ const commands = {
         `${args[1]}, You currently have ${warnCount} warnings. Further warnings may result in a ban.`,
       );
       if (warnCount > 2) {
-        bot.raw(`KICK ${event.target} ${targetUser} :Too many warnings`);
-        bot.mode(event.target, "+b", targetUser);
+        const banMask = `${targetUser}!*@*`;
+        const network = event.networkName || "Unknown";
+        const durationText = formatDuration(WARN_BAN_TTL_MS);
+        bot.raw(
+          `KICK ${event.target} ${targetUser} :Too many warnings. Ban will be removed in ${durationText}`,
+        );
+        bot.mode(event.target, "+b", banMask);
+        recordWarningBan(network, event.target, targetUser, banMask);
       }
     },
     numOfParams: 1,
@@ -1897,6 +1998,7 @@ function setupBotClient(config) {
   ];
 
   const bot = new irc.Client(config);
+  ircClients.set(config.name, bot);
 
   bot.on("registered", () => {
     console.log("Connected successfully!");
@@ -1920,6 +2022,8 @@ function setupBotClient(config) {
       }
       console.log("Ready");
     }, 1000);
+
+    setTimeout(processExpiredWarningBans, 3000);
   });
 
   bot.on("message", (event) => {
