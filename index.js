@@ -1971,7 +1971,7 @@ const commands = {
             const net = event.networkName || "Unknown";
             const authUsers = getNetworkStaffList(net).join(", ") || "(none)";
             bot.say(
-                event.target,
+                event.nick,
                 `SASL accounts authorised on ${net}: ${authUsers}`,
             );
         },

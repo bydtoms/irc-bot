@@ -16,6 +16,7 @@
 ### Fixed
 
 - Kickban user after the intended 3 strikes
+- `auth` messages the user again instead of pinging every authorised user in the channel.
 
 ## [4.1.0] - 2026-12-15
 
