@@ -204,19 +204,16 @@ async function handleIrcLinkPreview(bot, event, activePrefix) {
     const chanKey = `${event.networkName || "Unknown"}:${String(event.target).toLowerCase()}`;
     const lastSent = linkChannelCooldowns.get(chanKey) || 0;
     if (now - lastSent < LINK_CHANNEL_COOLDOWN_MS) {
-        console.log("[LinkPreview] Skipped due to channel cooldown:", chanKey);
         return;
     }
 
     try {
-        console.log("[LinkPreview] Fetching:", url);
         const summary = await fetchLinkSummary(url);
-        console.log("[LinkPreview] Summary result:", summary);
         if (!summary) return;
         linkChannelCooldowns.set(chanKey, now);
         bot.say(event.target, summary);
-    } catch (err) {
-        console.error("[LinkPreview] Error:", err);
+    } catch {
+        // Silently ignore network errors, timeouts, and blocked hosts
     }
 }
 
