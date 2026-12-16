@@ -8,6 +8,10 @@
 - Auto-removes bans from warnings after a 24hr period. If the bot is down or
   not connected to the network at the time then the bot will remove expired bans
   when it comes back online.
+  
+### Changed
+
+- Inform user they can use `cmds` when an unknown command is entered.
 
 ### Fixed
 

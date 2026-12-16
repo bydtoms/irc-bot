@@ -2213,7 +2213,10 @@ function setupBotClient(config) {
                 runCommand();
             }
         } else {
-            bot.say(event.target, `Unknown command: ${activePrefix}${command}`);
+            bot.say(
+                event.target,
+                `Unknown command: ${activePrefix}${command}. You can view a complete list of commands with ${activePrefix}cmds`,
+            );
         }
     });
 
