@@ -60,6 +60,166 @@ function handleKarmaMessage(bot, event) {
     bot.say(event.target, `${target} now has ${currentScore} karma.`);
 }
 
+const linkPreviewCache = new Map();
+const linkChannelCooldowns = new Map();
+const LINK_CACHE_TTL_MS = 5 * 60 * 1000;
+const LINK_CHANNEL_COOLDOWN_MS = 5000;
+const MAX_HTML_BYTES = 250 * 1024;
+
+function extractFirstHttpUrl(message) {
+    const match = String(message || "").match(/https?:\/\/[^\s<>"]+/i);
+    if (!match) return null;
+
+    const cleaned = match[0].replace(/[)\],.!?]+$/, "");
+    try {
+        const parsed = new URL(cleaned);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            return null;
+        }
+        return parsed.toString();
+    } catch {
+        return null;
+    }
+}
+
+function extractMetaContent(html, attrName, attrValue) {
+    const escapedAttr = attrName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escapedVal = attrValue.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const patterns = [
+        new RegExp(
+            `<meta[^>]*\\b${escapedAttr}=["']${escapedVal}["'][^>]*\\bcontent=["']([^"']*)["'][^>]*>`,
+            "i",
+        ),
+        new RegExp(
+            `<meta[^>]*\\bcontent=["']([^"']*)["'][^>]*\\b${escapedAttr}=["']${escapedVal}["'][^>]*>`,
+            "i",
+        ),
+    ];
+
+    for (const re of patterns) {
+        const m = html.match(re);
+        if (m && m[1]) return m[1];
+    }
+    return "";
+}
+
+function cleanSnippet(text, maxLen = 200) {
+    const normalized = decodeHtml(String(text || ""))
+        .replace(/<[^>]+>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (!normalized) return "";
+    return normalized.length > maxLen
+        ? `${normalized.slice(0, maxLen - 3).trimEnd()}...`
+        : normalized;
+}
+
+async function fetchLinkSummary(url) {
+    const now = Date.now();
+    const cached = linkPreviewCache.get(url);
+    if (cached && now - cached.ts < LINK_CACHE_TTL_MS) {
+        return cached.summary;
+    }
+
+    const res = await fetch(url, {
+        signal: AbortSignal.timeout(5000),
+        redirect: "follow",
+        headers: {
+            "User-Agent": `BuddyIRCBot/${VERSION} (IRC Link Preview)`,
+            Accept: "text/html,application/xhtml+xml",
+        },
+    });
+
+    if (!res.ok) return null;
+
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.toLowerCase().includes("text/html")) return null;
+
+    const reader = res.body?.getReader();
+    if (!reader) return null;
+
+    const chunks = [];
+    let totalBytes = 0;
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > MAX_HTML_BYTES) {
+            chunks.push(
+                value.subarray(
+                    0,
+                    Math.max(
+                        0,
+                        MAX_HTML_BYTES - (totalBytes - value.byteLength),
+                    ),
+                ),
+            );
+            await reader.cancel().catch(() => {});
+            break;
+        }
+        chunks.push(value);
+    }
+
+    const html = Buffer.concat(chunks).toString("utf8");
+
+    const rawTitle =
+        extractMetaContent(html, "property", "og:title") ||
+        extractMetaContent(html, "name", "twitter:title") ||
+        (html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "");
+
+    const rawDesc =
+        extractMetaContent(html, "property", "og:description") ||
+        extractMetaContent(html, "name", "description") ||
+        extractMetaContent(html, "name", "twitter:description") ||
+        "";
+
+    const title = cleanSnippet(rawTitle, 110);
+    const description = cleanSnippet(rawDesc, 200);
+
+    if (!title && !description) return null;
+
+    const host = new URL(res.url || url).hostname.replace(/^www\./, "");
+    const summary = description
+        ? `🔗 [${title || host}] ${description}`
+        : `🔗 [${title}] (${host})`;
+
+    linkPreviewCache.set(url, { ts: now, summary });
+    return summary;
+}
+
+async function handleIrcLinkPreview(bot, event, activePrefix) {
+    if (event.networkName === "Discord") return;
+    if (!event.target || !String(event.target).startsWith("#")) return;
+    if (relays.includes(event.nick)) return;
+
+    const trimmed = String(event.message || "").trim();
+    if (!trimmed || trimmed.startsWith(activePrefix)) return;
+
+    const url = extractFirstHttpUrl(trimmed);
+    if (!url) return;
+
+    const now = Date.now();
+    const chanKey = `${event.networkName || "Unknown"}:${String(event.target).toLowerCase()}`;
+    const lastSent = linkChannelCooldowns.get(chanKey) || 0;
+    if (now - lastSent < LINK_CHANNEL_COOLDOWN_MS) {
+        console.log("[LinkPreview] Skipped due to channel cooldown:", chanKey);
+        return;
+    }
+
+    try {
+        console.log("[LinkPreview] Fetching:", url);
+        const summary = await fetchLinkSummary(url);
+        console.log("[LinkPreview] Summary result:", summary);
+        if (!summary) return;
+        linkChannelCooldowns.set(chanKey, now);
+        bot.say(event.target, summary);
+    } catch (err) {
+        console.error("[LinkPreview] Error:", err);
+    }
+}
+
 const staffFile = "./assets/staff.json";
 const defaultStaffData = existsSync(staffFile)
     ? JSON.parse(readFileSync(staffFile, "utf8"))
@@ -200,6 +360,7 @@ function handleTriviaGuess(bot, event) {
 
     // Avoid accidentally matching a command like "+trivia"
     const activePrefix = getPrefix(event);
+
     if (event.message.trim().startsWith(activePrefix)) return;
 
     if (guessNorm === game.normalizedAnswer) {
@@ -2136,6 +2297,7 @@ function setupBotClient(config) {
         handleTriviaGuess(bot, event);
 
         const activePrefix = getPrefix(event);
+        handleIrcLinkPreview(bot, event, activePrefix);
         if (!event.message.startsWith(activePrefix)) return;
 
         const messageAsAString = event.message.split(" ");
