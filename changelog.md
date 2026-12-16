@@ -1,6 +1,25 @@
 # Changelog
 
-## [4.1.0]
+## [4.2.0] - 2026-12-16
+
+### Added
+
+- Warnings survive reboots and each warning expires after 24hrs
+- Auto-removes bans from warnings after a 24hr period. If the bot is down or
+  not connected to the network at the time then the bot will remove expired bans
+  when it comes back online.
+- Added generic link preview text on IRC.
+  
+### Changed
+
+- Inform user they can use `cmds` when an unknown command is entered.
+
+### Fixed
+
+- Kickban user after the intended 3 strikes
+- `auth` messages the user again instead of pinging every authorised user in the channel.
+
+## [4.1.0] - 2026-12-15
 
 ### Added
 
