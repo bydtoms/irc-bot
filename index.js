@@ -1964,14 +1964,29 @@ const commands = {
                 `${args[1]}, You currently have ${warnCount} warnings. Further warnings may result in a ban.`,
             );
             if (warnCount > 2) {
-                const banMask = `${targetUser}!*@*`;
-                const network = event.networkName || "Unknown";
-                const durationText = formatDuration(WARN_BAN_TTL_MS);
-                bot.raw(
-                    `KICK ${event.target} ${targetUser} :Too many warnings. Ban will be removed in ${durationText}`,
-                );
-                bot.mode(event.target, "+b", banMask);
-                recordWarningBan(network, event.target, targetUser, banMask);
+                if (
+                    typeof bot.raw === "function" &&
+                    typeof bot.mode === "function"
+                ) {
+                    const banMask = `${targetUser}!*@*`;
+                    const network = event.networkName || "Unknown";
+                    const durationText = formatDuration(WARN_BAN_TTL_MS);
+                    bot.raw(
+                        `KICK ${event.target} ${targetUser} :Too many warnings. Ban will be removed in ${durationText}`,
+                    );
+                    bot.mode(event.target, "+b", banMask);
+                    recordWarningBan(
+                        network,
+                        event.target,
+                        targetUser,
+                        banMask,
+                    );
+                } else {
+                    bot.say(
+                        event.target,
+                        `${args[1]} has reached ${warnCount} warnings (auto-kick/ban is only supported on IRC).`,
+                    );
+                }
             }
         },
         numOfParams: 1,
