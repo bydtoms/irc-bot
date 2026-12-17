@@ -4,7 +4,12 @@
 
 ### Added
 
-- Matrix support
+- Matrix support.
+- DM routing for private replies in Matrix.
+
+### Changed
+
+- Guard IRC-only moderation and channel commands (`kick`, `kickban`, `nick`, `inviteon`) on non-IRC networks.
 
 ## [4.2.0] - 2026-12-16
 
