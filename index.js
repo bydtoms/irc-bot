@@ -1,5 +1,11 @@
 require("dotenv").config();
 const VERSION = "4.2.0";
+const {
+    MatrixClient,
+    SimpleFsStorageProvider,
+    AutojoinRoomsMixin,
+} = require("matrix-bot-sdk");
+
 const { readFileSync, writeFileSync, existsSync } = require("fs");
 
 const rpsFile = "./assets/rps_scores.json";
@@ -2511,4 +2517,142 @@ if (process.env.BUDDY_SERVER_TOKEN) {
     });
 
     discordClient.login(process.env.BUDDY_SERVER_TOKEN);
+}
+
+// Matrix
+if (process.env.MATRIX_HOMESERVER_URL && process.env.MATRIX_ACCESS_TOKEN) {
+    const storage = new SimpleFsStorageProvider("./assets/matrix-sync.json");
+    const matrixClient = new MatrixClient(
+        process.env.MATRIX_HOMESERVER_URL,
+        process.env.MATRIX_ACCESS_TOKEN,
+        storage,
+    );
+
+    AutojoinRoomsMixin.setupOnClient(matrixClient);
+
+    let botUserId = "";
+
+    matrixClient.on("room.message", async (roomId, event) => {
+        if (!event || !event.content || event.type !== "m.room.message") return;
+        if (event.content.msgtype !== "m.text") return;
+
+        const sender = event.sender;
+        if (!sender || (botUserId && sender === botUserId)) return;
+
+        // Optional: check if relays includes sender or localpart if you use relay filtering
+        const nick = sender.split(":")[0].replace(/^@/, "");
+        const body = String(event.content.body || "").trim();
+        if (!body) return;
+
+        const normalisedEvent = {
+            networkName: "Matrix",
+            nick,
+            account: sender, // Full MXID e.g. @user:matrix.org for staff/admin checks
+            target: roomId,
+            message: body,
+        };
+
+        console.log(
+            `<${normalisedEvent.networkName}> ${normalisedEvent.target}|<${normalisedEvent.nick}> ${normalisedEvent.message}`,
+        );
+
+        const adapter = {
+            say: (target, msg) => matrixClient.sendText(target, msg),
+            notice: (target, msg) =>
+                matrixClient.sendMessage(target, {
+                    msgtype: "m.notice",
+                    body: msg,
+                }),
+            join: async (targetRoomId) => {
+                if (targetRoomId) await matrixClient.joinRoom(targetRoomId);
+            },
+            part: async (targetRoomId) => {
+                if (targetRoomId) await matrixClient.leaveRoom(targetRoomId);
+            },
+            mode: (target) => {
+                matrixClient.sendText(
+                    target,
+                    "IRC channel modes are not used on Matrix; manage roles via room Power Levels.",
+                );
+            },
+        };
+
+        handleKarmaMessage(adapter, normalisedEvent);
+        handleTriviaGuess(adapter, normalisedEvent);
+
+        const activePrefix = getPrefix(normalisedEvent);
+        if (!normalisedEvent.message.startsWith(activePrefix)) return;
+
+        const messageAsAString = normalisedEvent.message.split(/\s+/);
+        const command = messageAsAString[0]
+            .slice(activePrefix.length)
+            .trim()
+            .toLowerCase();
+
+        const cmd = commands[command];
+        if (!cmd) {
+            await adapter.say(
+                normalisedEvent.target,
+                `Unknown command: ${activePrefix}${command}`,
+            );
+            return;
+        }
+
+        const now = Date.now();
+        const cooldownKey = `Matrix:${normalisedEvent.account.toLowerCase()}`;
+        const userLastUsed = userCooldowns.get(cooldownKey) || 0;
+
+        if (
+            !isAuthorised(normalisedEvent) &&
+            now - userLastUsed < cooldownTime
+        ) {
+            const timeLeft = (
+                (cooldownTime - (now - userLastUsed)) /
+                1000
+            ).toFixed(1);
+            await adapter.notice(
+                normalisedEvent.target,
+                `Please wait ${timeLeft}s before using another command.`,
+            );
+            return;
+        }
+
+        if (cmd.requiredLevel === "admin" && !isAdmin(normalisedEvent)) {
+            await adapter.say(
+                normalisedEvent.target,
+                `Sorry ${normalisedEvent.nick}, you need admin privileges to use ${activePrefix}${command}.`,
+            );
+            return;
+        }
+
+        if (cmd.isRestricted && !isAuthorised(normalisedEvent)) {
+            await adapter.say(
+                normalisedEvent.target,
+                `Sorry ${normalisedEvent.nick}, you don't have permission to use ${activePrefix}${command}.`,
+            );
+            return;
+        }
+
+        if (messageAsAString.length < cmd.numOfParams + 1) {
+            await adapter.notice(
+                normalisedEvent.target,
+                `${normalisedEvent.nick}, you did not provide enough arguments for this command.`,
+            );
+            return;
+        }
+
+        userCooldowns.set(cooldownKey, now);
+        cmd.response(adapter, normalisedEvent, messageAsAString);
+    });
+
+    matrixClient
+        .getUserId()
+        .then((id) => {
+            botUserId = id;
+        })
+        .catch(() => {});
+
+    matrixClient.start().then(() => {
+        console.log("Matrix client started!");
+    });
 }
