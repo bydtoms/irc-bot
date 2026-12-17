@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Matrix support
+
 ## [4.2.0] - 2026-12-16
 
 ### Added

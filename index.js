@@ -2531,6 +2531,47 @@ if (process.env.MATRIX_HOMESERVER_URL && process.env.MATRIX_ACCESS_TOKEN) {
     AutojoinRoomsMixin.setupOnClient(matrixClient);
 
     let botUserId = "";
+    const matrixDmRooms = new Map(); // userId -> roomId
+
+    async function getOrCreateDmRoom(userId) {
+        if (!userId || !userId.startsWith("@")) return null;
+        if (matrixDmRooms.has(userId)) {
+            return matrixDmRooms.get(userId);
+        }
+
+        const dmPromise = (async () => {
+            try {
+                const myId = botUserId || (await matrixClient.getUserId());
+                const joinedRooms = await matrixClient.getJoinedRooms();
+
+                for (const existingRoomId of joinedRooms) {
+                    const members =
+                        await matrixClient.getJoinedRoomMembers(existingRoomId);
+                    if (
+                        members.length === 2 &&
+                        members.includes(myId) &&
+                        members.includes(userId)
+                    ) {
+                        return existingRoomId;
+                    }
+                }
+            } catch {
+                // Fall through to creating a new DM room if lookup fails
+            }
+
+            return matrixClient.createRoom({
+                is_direct: true,
+                preset: "trusted_private_chat",
+                invite: [userId],
+            });
+        })().catch((err) => {
+            matrixDmRooms.delete(userId);
+            throw err;
+        });
+
+        matrixDmRooms.set(userId, dmPromise);
+        return dmPromise;
+    }
 
     matrixClient.on("room.message", async (roomId, event) => {
         if (!event || !event.content || event.type !== "m.room.message") return;
@@ -2556,13 +2597,55 @@ if (process.env.MATRIX_HOMESERVER_URL && process.env.MATRIX_ACCESS_TOKEN) {
             `<${normalisedEvent.networkName}> ${normalisedEvent.target}|<${normalisedEvent.nick}> ${normalisedEvent.message}`,
         );
 
+        async function sendMatrixDm(
+            userId,
+            fallbackRoomId,
+            msg,
+            msgtype = "m.text",
+        ) {
+            try {
+                const dmRoomId = await getOrCreateDmRoom(userId);
+                const dest = dmRoomId || fallbackRoomId;
+                if (msgtype === "m.notice") {
+                    return await matrixClient.sendMessage(dest, {
+                        msgtype: "m.notice",
+                        body: msg,
+                    });
+                }
+                return await matrixClient.sendText(dest, msg);
+            } catch {
+                // Fallback to the source room if DM room creation/sending fails
+                if (msgtype === "m.notice") {
+                    return matrixClient.sendMessage(fallbackRoomId, {
+                        msgtype: "m.notice",
+                        body: msg,
+                    });
+                }
+                return matrixClient.sendText(fallbackRoomId, msg);
+            }
+        }
+
         const adapter = {
-            say: (target, msg) => matrixClient.sendText(target, msg),
-            notice: (target, msg) =>
-                matrixClient.sendMessage(target, {
-                    msgtype: "m.notice",
-                    body: msg,
-                }),
+            say: (target, msg) => {
+                if (String(target || "").startsWith("!")) {
+                    return matrixClient.sendText(target, msg);
+                }
+                // Commands like `cmds` and `auth` pass `event.nick` for private replies
+                return sendMatrixDm(
+                    normalisedEvent.account,
+                    roomId,
+                    msg,
+                    "m.text",
+                );
+            },
+            notice: (_target, msg) => {
+                return sendMatrixDm(
+                    normalisedEvent.account,
+                    roomId,
+                    msg,
+                    "m.notice",
+                );
+            },
             join: async (targetRoomId) => {
                 if (targetRoomId) await matrixClient.joinRoom(targetRoomId);
             },
@@ -2570,8 +2653,11 @@ if (process.env.MATRIX_HOMESERVER_URL && process.env.MATRIX_ACCESS_TOKEN) {
                 if (targetRoomId) await matrixClient.leaveRoom(targetRoomId);
             },
             mode: (target) => {
-                matrixClient.sendText(
-                    target,
+                const dest = String(target || "").startsWith("!")
+                    ? target
+                    : roomId;
+                return matrixClient.sendText(
+                    dest,
                     "IRC channel modes are not used on Matrix; manage roles via room Power Levels.",
                 );
             },
