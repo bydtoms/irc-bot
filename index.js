@@ -1,5 +1,5 @@
 require("dotenv").config();
-const VERSION = "4.3.1";
+const VERSION = "4.3.2";
 const {
     MatrixClient,
     SimpleFsStorageProvider,
@@ -35,6 +35,10 @@ function handleKarmaMessage(bot, event) {
         /(?:^|\s)([a-zA-Z0-9_-]{2,25})\+\+(?=\s|$)/,
     );
     if (!match) return;
+
+    const edgyRegex = "/^<.+@EdgyIRC>/";
+
+    if (edgyRegex.test(event.message)) return;
 
     const target = match[1];
     const action = match[2];

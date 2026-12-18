@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.3.2] - 2026-12-18
+
+### Fixed
+
+- Karma actions in EdgyNet no longer leak to matrix
+
 ## [4.3.1] - 2026-12-18
 
 ### Fixed
