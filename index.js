@@ -1,5 +1,11 @@
 require("dotenv").config();
-const VERSION = "4.2.0";
+const VERSION = "4.3.0";
+const {
+    MatrixClient,
+    SimpleFsStorageProvider,
+    AutojoinRoomsMixin,
+} = require("matrix-bot-sdk");
+
 const { readFileSync, writeFileSync, existsSync } = require("fs");
 
 const rpsFile = "./assets/rps_scores.json";
@@ -1914,6 +1920,13 @@ const commands = {
             `Example: ${defaultPrefix}nick bob`,
         ],
         response: (bot, event, args) => {
+            if (typeof bot.raw !== "function") {
+                bot.say(
+                    event.target,
+                    "Changing bot nick is only supported on IRC.",
+                );
+                return;
+            }
             console.log(`Changing nick to ${args[1]}`);
             bot.raw(`NICK ${args[1]}`);
         },
@@ -1958,14 +1971,29 @@ const commands = {
                 `${args[1]}, You currently have ${warnCount} warnings. Further warnings may result in a ban.`,
             );
             if (warnCount > 2) {
-                const banMask = `${targetUser}!*@*`;
-                const network = event.networkName || "Unknown";
-                const durationText = formatDuration(WARN_BAN_TTL_MS);
-                bot.raw(
-                    `KICK ${event.target} ${targetUser} :Too many warnings. Ban will be removed in ${durationText}`,
-                );
-                bot.mode(event.target, "+b", banMask);
-                recordWarningBan(network, event.target, targetUser, banMask);
+                if (
+                    typeof bot.raw === "function" &&
+                    typeof bot.mode === "function"
+                ) {
+                    const banMask = `${targetUser}!*@*`;
+                    const network = event.networkName || "Unknown";
+                    const durationText = formatDuration(WARN_BAN_TTL_MS);
+                    bot.raw(
+                        `KICK ${event.target} ${targetUser} :Too many warnings. Ban will be removed in ${durationText}`,
+                    );
+                    bot.mode(event.target, "+b", banMask);
+                    recordWarningBan(
+                        network,
+                        event.target,
+                        targetUser,
+                        banMask,
+                    );
+                } else {
+                    bot.say(
+                        event.target,
+                        `${args[1]} has reached ${warnCount} warnings (auto-kick/ban is only supported on IRC).`,
+                    );
+                }
             }
         },
         numOfParams: 1,
@@ -1988,6 +2016,10 @@ const commands = {
             console.log(
                 `Kicking ${targetUser} from ${event.target}. Reason: ${reason || "None"}. Initiator: ${event.nick}`,
             );
+            if (typeof bot.raw !== "function") {
+                bot.say(event.target, "Kick is only supported on IRC.");
+                return;
+            }
             bot.raw(`KICK ${event.target} ${targetUser} :${reason.trim()}`);
         },
         numOfParams: 1,
@@ -2001,6 +2033,13 @@ const commands = {
             `Example: ${defaultPrefix}inviteon`,
         ],
         response: (bot, event, args) => {
+            if (
+                typeof bot.channel !== "function" ||
+                typeof bot.mode !== "function"
+            ) {
+                bot.say(event.target, "Invite mode is only supported on IRC.");
+                return;
+            }
             const channel = bot.channel(event.target);
             channel.updateUsers(() => {
                 const nicks = [];
@@ -2072,15 +2111,20 @@ const commands = {
                 }
                 reason = reason.trim();
             }
+            if (
+                typeof bot.mode !== "function" ||
+                typeof bot.raw !== "function"
+            ) {
+                bot.say(event.target, "Kickban is only supported on IRC.");
+                return;
+            }
+            bot.mode(event.target, "+b", mask);
+            bot.raw(
+                `KICK ${event.target} ${nickToTarget} :${reason || "Kicked by staff"}`,
+            );
 
             console.log(
                 `Kickbanning ${nickToTarget} (${mask}) in ${event.target}. Reason: ${reason || "None"}. Initiator: ${event.nick}`,
-            );
-
-            bot.mode(event.target, "+b", mask);
-
-            bot.raw(
-                `KICK ${event.target} ${nickToTarget} :${reason || "Kicked by staff"}`,
             );
         },
         numOfParams: 1,
@@ -2511,4 +2555,228 @@ if (process.env.BUDDY_SERVER_TOKEN) {
     });
 
     discordClient.login(process.env.BUDDY_SERVER_TOKEN);
+}
+
+// Matrix
+if (process.env.MATRIX_HOMESERVER_URL && process.env.MATRIX_ACCESS_TOKEN) {
+    const storage = new SimpleFsStorageProvider("./assets/matrix-sync.json");
+    const matrixClient = new MatrixClient(
+        process.env.MATRIX_HOMESERVER_URL,
+        process.env.MATRIX_ACCESS_TOKEN,
+        storage,
+    );
+
+    AutojoinRoomsMixin.setupOnClient(matrixClient);
+
+    let botUserId = "";
+    const matrixDmRooms = new Map(); // userId -> roomId
+
+    async function getOrCreateDmRoom(userId) {
+        if (!userId || !userId.startsWith("@")) return null;
+        if (matrixDmRooms.has(userId)) {
+            return matrixDmRooms.get(userId);
+        }
+
+        const dmPromise = (async () => {
+            try {
+                const myId = botUserId || (await matrixClient.getUserId());
+                const joinedRooms = await matrixClient.getJoinedRooms();
+
+                for (const existingRoomId of joinedRooms) {
+                    const members =
+                        await matrixClient.getJoinedRoomMembers(existingRoomId);
+                    if (
+                        members.length === 2 &&
+                        members.includes(myId) &&
+                        members.includes(userId)
+                    ) {
+                        return existingRoomId;
+                    }
+                }
+            } catch {
+                // Fall through to creating a new DM room if lookup fails
+            }
+
+            return matrixClient.createRoom({
+                is_direct: true,
+                preset: "trusted_private_chat",
+                invite: [userId],
+            });
+        })().catch((err) => {
+            matrixDmRooms.delete(userId);
+            throw err;
+        });
+
+        matrixDmRooms.set(userId, dmPromise);
+        return dmPromise;
+    }
+
+    matrixClient.on("room.message", async (roomId, event) => {
+        if (!event || !event.content || event.type !== "m.room.message") return;
+        if (event.content.msgtype !== "m.text") return;
+
+        const sender = event.sender;
+        if (!sender || (botUserId && sender === botUserId)) return;
+
+        // Optional: check if relays includes sender or localpart if you use relay filtering
+        const nick = sender.split(":")[0].replace(/^@/, "");
+        const body = String(event.content.body || "").trim();
+        if (!body) return;
+
+        const normalisedEvent = {
+            networkName: "Matrix",
+            nick,
+            account: sender, // Full MXID e.g. @user:matrix.org for staff/admin checks
+            target: roomId,
+            message: body,
+        };
+
+        console.log(
+            `<${normalisedEvent.networkName}> ${normalisedEvent.target}|<${normalisedEvent.nick}> ${normalisedEvent.message}`,
+        );
+
+        async function sendMatrixDm(
+            userId,
+            fallbackRoomId,
+            msg,
+            msgtype = "m.text",
+        ) {
+            try {
+                const dmRoomId = await getOrCreateDmRoom(userId);
+                const dest = dmRoomId || fallbackRoomId;
+                if (msgtype === "m.notice") {
+                    return await matrixClient.sendMessage(dest, {
+                        msgtype: "m.notice",
+                        body: msg,
+                    });
+                }
+                return await matrixClient.sendText(dest, msg);
+            } catch {
+                // Fallback to the source room if DM room creation/sending fails
+                if (msgtype === "m.notice") {
+                    return matrixClient.sendMessage(fallbackRoomId, {
+                        msgtype: "m.notice",
+                        body: msg,
+                    });
+                }
+                return matrixClient.sendText(fallbackRoomId, msg);
+            }
+        }
+
+        const adapter = {
+            say: (target, msg) => {
+                if (String(target || "").startsWith("!")) {
+                    return matrixClient.sendText(target, msg);
+                }
+                // Commands like `cmds` and `auth` pass `event.nick` for private replies
+                return sendMatrixDm(
+                    normalisedEvent.account,
+                    roomId,
+                    msg,
+                    "m.text",
+                );
+            },
+            notice: (_target, msg) => {
+                return sendMatrixDm(
+                    normalisedEvent.account,
+                    roomId,
+                    msg,
+                    "m.notice",
+                );
+            },
+            join: async (targetRoomId) => {
+                if (targetRoomId) await matrixClient.joinRoom(targetRoomId);
+            },
+            part: async (targetRoomId) => {
+                if (targetRoomId) await matrixClient.leaveRoom(targetRoomId);
+            },
+            mode: (target) => {
+                const dest = String(target || "").startsWith("!")
+                    ? target
+                    : roomId;
+                return matrixClient.sendText(
+                    dest,
+                    "IRC channel modes are not used on Matrix; manage roles via room Power Levels.",
+                );
+            },
+        };
+
+        handleKarmaMessage(adapter, normalisedEvent);
+        handleTriviaGuess(adapter, normalisedEvent);
+
+        const activePrefix = getPrefix(normalisedEvent);
+        if (!normalisedEvent.message.startsWith(activePrefix)) return;
+
+        const messageAsAString = normalisedEvent.message.split(/\s+/);
+        const command = messageAsAString[0]
+            .slice(activePrefix.length)
+            .trim()
+            .toLowerCase();
+
+        const cmd = commands[command];
+        if (!cmd) {
+            await adapter.say(
+                normalisedEvent.target,
+                `Unknown command: ${activePrefix}${command}`,
+            );
+            return;
+        }
+
+        const now = Date.now();
+        const cooldownKey = `Matrix:${normalisedEvent.account.toLowerCase()}`;
+        const userLastUsed = userCooldowns.get(cooldownKey) || 0;
+
+        if (
+            !isAuthorised(normalisedEvent) &&
+            now - userLastUsed < cooldownTime
+        ) {
+            const timeLeft = (
+                (cooldownTime - (now - userLastUsed)) /
+                1000
+            ).toFixed(1);
+            await adapter.notice(
+                normalisedEvent.target,
+                `Please wait ${timeLeft}s before using another command.`,
+            );
+            return;
+        }
+
+        if (cmd.requiredLevel === "admin" && !isAdmin(normalisedEvent)) {
+            await adapter.say(
+                normalisedEvent.target,
+                `Sorry ${normalisedEvent.nick}, you need admin privileges to use ${activePrefix}${command}.`,
+            );
+            return;
+        }
+
+        if (cmd.isRestricted && !isAuthorised(normalisedEvent)) {
+            await adapter.say(
+                normalisedEvent.target,
+                `Sorry ${normalisedEvent.nick}, you don't have permission to use ${activePrefix}${command}.`,
+            );
+            return;
+        }
+
+        if (messageAsAString.length < cmd.numOfParams + 1) {
+            await adapter.notice(
+                normalisedEvent.target,
+                `${normalisedEvent.nick}, you did not provide enough arguments for this command.`,
+            );
+            return;
+        }
+
+        userCooldowns.set(cooldownKey, now);
+        cmd.response(adapter, normalisedEvent, messageAsAString);
+    });
+
+    matrixClient
+        .getUserId()
+        .then((id) => {
+            botUserId = id;
+        })
+        .catch(() => {});
+
+    matrixClient.start().then(() => {
+        console.log("Matrix client started!");
+    });
 }
