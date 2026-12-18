@@ -1,5 +1,11 @@
 # Changelog
 
+## [4.3.1] - 2026-12-18
+
+### Fixed
+
+- Doesn't respond to commands sent before the bot was online. 
+
 ## [4.3.0] - 2026-12-18
 
 ### Added

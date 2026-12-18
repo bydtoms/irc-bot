@@ -1,10 +1,12 @@
 require("dotenv").config();
-const VERSION = "4.3.0";
+const VERSION = "4.3.1";
 const {
     MatrixClient,
     SimpleFsStorageProvider,
     AutojoinRoomsMixin,
 } = require("matrix-bot-sdk");
+
+const matrixStartupTime = Date.now();
 
 const { readFileSync, writeFileSync, existsSync } = require("fs");
 
@@ -2612,6 +2614,13 @@ if (process.env.MATRIX_HOMESERVER_URL && process.env.MATRIX_ACCESS_TOKEN) {
     }
 
     matrixClient.on("room.message", async (roomId, event) => {
+        // Ignore historical/offline catch-up messages on startup
+        if (
+            typeof event.origin_server_ts === "number" &&
+            event.origin_server_ts < matrixStartupTime - 5000
+        ) {
+            return;
+        }
         if (!event || !event.content || event.type !== "m.room.message") return;
         if (event.content.msgtype !== "m.text") return;
 
