@@ -36,7 +36,7 @@ function handleKarmaMessage(bot, event) {
     );
     if (!match) return;
 
-    const edgyRegex = "/^<.+@EdgyIRC>/";
+    const edgyRegex = /^<.+@EdgyIRC>/;
 
     if (edgyRegex.test(event.message)) return;
 
