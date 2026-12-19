@@ -10,7 +10,7 @@
 
 ### Fixed
 
-- Karma actions in EdgyNet no longer leak to matrix.
+- Karma actions in EdgyNet no longer leak to Matrix.
 
 ## [4.3.1] - 2026-12-18
 
