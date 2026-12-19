@@ -382,6 +382,89 @@ function handleTriviaGuess(bot, event) {
     }
 }
 
+const MESSAGE_HISTORY_LIMIT = 20;
+const recentMessages = new Map(); // channelKey -> Array<{ nick, message, ts }>
+
+function getChannelHistoryKey(event) {
+    const net = event.networkName || "Unknown";
+    if (net === "Discord") {
+        return event.guildId
+            ? `discord:${event.guildId}:${event.target}`
+            : `discord:dm:${event.target}`;
+    }
+    return `${net}:${String(event.target || "").toLowerCase()}`;
+}
+
+function recordRecentMessage(event) {
+    const text = String(event.message || "");
+    if (!text.trim()) return;
+    if (relays.includes(event.nick)) return;
+
+    const key = getChannelHistoryKey(event);
+    const list = recentMessages.get(key) || [];
+    list.push({
+        nick: event.nick,
+        message: text,
+        ts: Date.now(),
+    });
+    if (list.length > MESSAGE_HISTORY_LIMIT) {
+        list.splice(0, list.length - MESSAGE_HISTORY_LIMIT);
+    }
+    recentMessages.set(key, list);
+}
+
+function parseLiteralCorrection(message) {
+    const trimmed = String(message || "").trim();
+    // Matches s/<find>/<replace>[/<optional trailing delimiter>] with escaped delimiters
+    const match = trimmed.match(
+        /^s([^a-zA-Z0-9\s\\])((?:\\.|(?!\1).)+)\1((?:\\.|(?!\1).)*)(?:\1)?$/,
+    );
+    if (!match) return null;
+
+    const delim = match[1];
+    const unescapeDelim = (s) => s.split(`\\${delim}`).join(delim);
+
+    return {
+        find: unescapeDelim(match[2]),
+        replace: unescapeDelim(match[3]),
+    };
+}
+
+function handleVimCorrection(bot, event) {
+    const parsed = parseLiteralCorrection(event.message);
+    if (!parsed) return false;
+
+    const key = getChannelHistoryKey(event);
+    const history = recentMessages.get(key) || [];
+    if (history.length === 0) return true;
+
+    // Search newest to oldest; only replace the first matching message (and only its first occurrence)
+    for (let i = history.length - 1; i >= 0; i--) {
+        const entry = history[i];
+        const idx = entry.message.indexOf(parsed.find);
+        if (idx === -1) continue;
+
+        const updated =
+            entry.message.slice(0, idx) +
+            parsed.replace +
+            entry.message.slice(idx + parsed.find.length);
+
+        const sameAuthor =
+            String(entry.nick || "").toLowerCase() ===
+            String(event.nick || "").toLowerCase();
+
+        const prefix = sameAuthor
+            ? `${event.nick} meant to say: `
+            : `${event.nick} thinks ${entry.nick} meant to say: `;
+
+        bot.say(event.target, `${prefix}${updated}`);
+        entry.message = updated;
+        return true;
+    }
+
+    return true;
+}
+
 const defaultPrefix = "+";
 const prefixesFile = "./assets/prefixes.json";
 const customPrefixes = existsSync(prefixesFile)
@@ -2343,6 +2426,9 @@ function setupBotClient(config) {
         handleKarmaMessage(bot, event);
         handleTriviaGuess(bot, event);
 
+        if (handleVimCorrection(bot, event)) return;
+        recordRecentMessage(event);
+
         const activePrefix = getPrefix(event);
         handleIrcLinkPreview(bot, event, activePrefix);
         if (!event.message.startsWith(activePrefix)) return;
@@ -2498,6 +2584,9 @@ if (process.env.BUDDY_SERVER_TOKEN) {
         };
         handleKarmaMessage(adapter, normalisedEvent);
         handleTriviaGuess(adapter, normalisedEvent);
+
+        if (handleVimCorrection(adapter, normalisedEvent)) return;
+        recordRecentMessage(normalisedEvent);
 
         const activePrefix = getPrefix(normalisedEvent);
         if (!normalisedEvent.message.startsWith(activePrefix)) return;
@@ -2716,6 +2805,9 @@ if (process.env.MATRIX_HOMESERVER_URL && process.env.MATRIX_ACCESS_TOKEN) {
 
         handleKarmaMessage(adapter, normalisedEvent);
         handleTriviaGuess(adapter, normalisedEvent);
+
+        if (handleVimCorrection(adapter, normalisedEvent)) return;
+        recordRecentMessage(normalisedEvent);
 
         const activePrefix = getPrefix(normalisedEvent);
         if (!normalisedEvent.message.startsWith(activePrefix)) return;
