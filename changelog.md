@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
+### Added
 
+- Vim-style literal search and replace on the last 20 messages via `s/find/replace`.
 
 ## [4.3.2] - 2026-12-18
 
