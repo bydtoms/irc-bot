@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- Karma actions in EdgyNet no longer leak to matrix
+- Karma actions in EdgyNet no longer leak to matrix.
 
 ## [4.3.1] - 2026-12-18
 
@@ -27,7 +27,7 @@
 
 ### Added
 
-- Warnings survive reboots and each warning expires after 24hrs
+- Warnings survive reboots and each warning expires after 24hrs.
 - Auto-removes bans from warnings after a 24hr period. If the bot is down or
   not connected to the network at the time then the bot will remove expired bans
   when it comes back online.
@@ -39,7 +39,7 @@
 
 ### Fixed
 
-- Kickban user after the intended 3 strikes
+- Kickban user after the intended 3 strikes.
 - `auth` messages the user again instead of pinging every authorised user in the channel.
 
 ## [4.1.0] - 2026-12-15
